@@ -1,202 +1,226 @@
-# Stock Observation
+<div align="center">
 
-一個以 **Spring Boot WebFlux（反應式 / Reactive）** 打造的股票觀測與直播平台，整合了台股（TWSE/TPEx）與美股（Finnhub）行情資料、股票概念股分類、以及直播 / 影片串流功能。
+# 📈 Stock Observation（股票觀測與直播平台）
 
----
+**以 Spring WebFlux 打造的全反應式平台：台股 / 美股行情、概念股分類、瀏覽器直播與影片串流**
 
-## 專案定位
+[![CI](https://github.com/AnthonyFuFu/stock-observation/actions/workflows/ci.yml/badge.svg)](https://github.com/AnthonyFuFu/stock-observation/actions/workflows/ci.yml)
+[![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![WebFlux](https://img.shields.io/badge/WebFlux-Reactive-6DB33F?logo=spring&logoColor=white)](https://docs.spring.io/spring-framework/reference/web/webflux.html)
+[![R2DBC](https://img.shields.io/badge/R2DBC-PostgreSQL_|_H2-4169E1?logo=postgresql&logoColor=white)](https://r2dbc.io/)
+[![MediaMTX](https://img.shields.io/badge/MediaMTX-RTMP_|_HLS_|_WebRTC-E34F26)](https://github.com/bluenviron/mediamtx)
+[![Docker](https://img.shields.io/badge/GHCR-Docker_Image-2496ED?logo=docker&logoColor=white)](https://github.com/AnthonyFuFu/stock-observation/pkgs/container/stock-observation)
 
-這不是單純的股票 API 包裝專案，而是同時涵蓋三個領域的整合式練習專案：
+[功能特色](#-功能特色) ・
+[技術亮點](#-技術亮點) ・
+[架構](#-架構) ・
+[API 一覽](#-api-一覽) ・
+[快速開始](#-快速開始) ・
+[直播操作](#-直播操作) ・
+[CI / CD](#-ci--cd)
 
-1. **股票資料服務**：抓取、儲存、查詢台股與美股的即時報價、歷史股價、K 線資料，並支援「概念股分類」的多對多關聯查詢。
-2. **直播串流服務**：透過 MediaMTX 做 RTMP 推流、HLS 播放代理，並用 WebSocket 實作直播間即時聊天室。
-3. **影片點播服務**：支援本地影片與遠端影片的 HTTP Range 請求串流播放，以及後台影片上傳管理。
-
----
-
-## 技術棧
-
-| 分類 | 技術 |
-| --- | --- |
-| 核心框架 | Spring Boot 4（WebFlux，全反應式） |
-| 資料庫存取 | Spring Data R2DBC（PostgreSQL / H2） |
-| 即時通訊 | Spring WebSocket（直播聊天室） |
-| 外部 API | Finnhub（美股）、TWSE 開放資料（台股） |
-| 直播串流 | MediaMTX（RTMP → HLS / WebRTC） |
-| 建置工具 | Maven（`mvnw` / `mvnw.cmd`） |
-| 其他 | Lombok、Jackson、AOP（方法執行紀錄）、Logback（分離 console / 檔案輸出） |
+</div>
 
 ---
 
-## 模組總覽
+## ✨ 功能特色
 
-### 📈 股票資料
+| | 功能 | 說明 |
+|:---:|---|---|
+| 📊 | **股票資料** | 台股（TWSE / TPEx）與美股（Finnhub）即時報價、歷史股價、漲跌幅排行、熱門標的 |
+| 🕯️ | **K 線圖** | ApexCharts 蠟燭圖與走勢面積圖，台股、美股共用同一套 `StockCandleProvider` 介面 |
+| 🏷️ | **概念股分類** | AI、半導體等分類與股票的多對多關聯，可雙向查詢 |
+| 📥 | **一鍵匯入全台股** | 從 TWSE 開放資料匯入上市 + 上櫃全部股票基本資料（約 30 ~ 60 秒） |
+| 🔴 | **瀏覽器直播** | 不用裝 OBS：瀏覽器分享**螢幕或鏡頭**，以 **WebRTC（WHIP）** 推流到 MediaMTX；也支援 OBS / FFmpeg 以 RTMP 推流 |
+| 📺 | **直播觀看** | 後端代理 HLS（`.m3u8` + 分段檔），前端以 hls.js 播放；直播間管理（開台 / 列表 / 關台） |
+| 💬 | **直播聊天室** | WebSocket 依房間分組廣播，並統計即時觀看人數 |
+| 🎬 | **影片點播** | 支援 HTTP **Range** 請求（可拖曳進度條），本地檔案與遠端 URL 皆可串流；後台上傳、刪除影片 |
+| ⚡ | **即時報價推播** | `/ws/quotes` 每秒推送報價（目前為模擬資料） |
 
-| Controller | 說明 |
-| --- | --- |
-| `StockController` | 股票基本資料 CRUD、漲跌幅排行 |
-| `StockPriceController` | 歷史股價查詢（依區間） |
-| `StockQuoteController` | 即時報價 CRUD、熱門標的 |
-| `StockConceptCategoryController` | 概念股分類（如：AI 概念股、半導體） |
-| `StockConceptRelationController` | 股票 ↔ 概念股分類 的多對多關聯 |
-| `StockImportController` | 一鍵匯入全台股（上市 + 上櫃）基本資料，首次執行約需 30–60 秒 |
-| `FinnhubController` | 美股報價 / K 線 / 公司基本資料（Finnhub） |
-| `TwseController` | 台股日成交資訊 / 大盤資訊 / 加權指數 K 線（TWSE） |
+## 🧠 技術亮點
 
-### 🔴 直播串流
+| 主題 | 做法 |
+|------|------|
+| **全反應式** | WebFlux + Netty，Controller、Service、Repository 全程回傳 `Mono` / `Flux`，不阻塞執行緒 |
+| **R2DBC** | Spring Data R2DBC 非阻塞存取 PostgreSQL；開發可切換 H2；實體繼承 `Auditable` 自動填入建立 / 更新時間 |
+| **泛型 CRUD** | `AbstractReactiveCrudService<T, ID, R>` 抽出共用的增刪改查，各 Service 只寫自己的業務邏輯 |
+| **WebClient** | 非阻塞呼叫 Finnhub、TWSE API，以及代理遠端影片的 Range 請求 |
+| **多房間聊天室** | 每個房間一個 `Sinks.Many`（multicast），最後一人離開時自動移除房間 |
+| **Range 串流** | 自寫 `RangeRequest` 解析 `Range` 標頭，回傳 `206 Partial Content` 與 `Content-Range` |
+| **策略模式** | `StockCandleProvider` 介面由 `TwseService`、`FinnhubService` 實作，K 線來源可抽換 |
+| **AOP 日誌** | `LoggingAspect` 以 `@Around` 記錄所有 Service 方法的執行耗時 |
+| **統一例外處理** | `GlobalExceptionHandler` 將參數錯誤、查無資料、資料衝突轉成一致的錯誤格式與狀態碼 |
+| **日誌分流** | Console 只顯示 `INFO`；SQL 與方法耗時等 `DEBUG` 寫入 `logs/stock-observation.log` |
 
-| Controller | 說明 |
-| --- | --- |
-| `LiveRoomController` | 建立 / 查詢 / 關閉直播間、線上人數 |
-| `LiveStreamController` | 代理 MediaMTX 的 HLS（`.m3u8` / `.ts`）輸出給瀏覽器 |
-| `ChatWebSocketHandler` | 依直播間房號（roomId）分頻道的即時聊天室 |
+## 🏗️ 架構
 
-### 🎬 影片點播
+```mermaid
+flowchart LR
+    B["瀏覽器<br>Tailwind + ApexCharts + hls.js"] -->|"REST / WebSocket"| APP["Spring WebFlux<br>Netty :8080"]
+    APP -->|"R2DBC"| DB[("PostgreSQL / H2")]
+    APP -->|"WebClient"| EXT["Finnhub ・ TWSE / TPEx"]
+    APP -->|"代理 HLS"| MTX["MediaMTX"]
+    PUB["瀏覽器 WebRTC ・ OBS / FFmpeg RTMP"] -->|"推流"| MTX
+```
 
-| Controller | 說明 |
-| --- | --- |
-| `VideoController` | 影片清單／中繼資料查詢 |
-| `VideoStreamController` | 支援 Range 請求的本地 / 遠端影片串流播放 |
-| `VideoAdminController` | 後台影片上傳管理 |
+### 直播流程
 
----
+```mermaid
+sequenceDiagram
+    participant S as 主播（瀏覽器 / OBS）
+    participant M as MediaMTX
+    participant A as Spring WebFlux
+    participant V as 觀眾
+    S->>M: WebRTC (WHIP) 或 RTMP 推流
+    V->>A: GET /api/live/{room}/index.m3u8
+    A->>M: 代理 HLS 播放清單與分段
+    M-->>A: .m3u8 / .ts
+    A-->>V: hls.js 播放
+    V->>A: WebSocket /api/ws/chat?roomId=...
+    A-->>V: 廣播聊天訊息與觀看人數
+```
 
-## 快速開始
+## 🔌 API 一覽
 
-### 1. 環境需求
+所有路徑都有 `/api` 前綴（`spring.webflux.base-path`）。
+
+<details>
+<summary><b>📈 股票資料</b></summary>
+
+| Controller | 路徑 | 說明 |
+|------------|------|------|
+| `StockController` | `/stocks` | 股票基本資料 CRUD、漲跌幅排行 |
+| `StockPriceController` | `/stocks/{symbol}/prices` | 歷史股價（依區間查詢） |
+| `StockQuoteController` | `/quotes` | 即時報價 CRUD、熱門標的 |
+| `StockConceptCategoryController` | `/concept-categories` | 概念股分類 |
+| `StockConceptRelationController` | `/concept-relations` | 股票 ↔ 概念股分類 |
+| `StockImportController` | `/import` | `POST /import/twse` 一鍵匯入全台股；依分類查股票、依股票查分類 |
+| `FinnhubController` | `/finnhub` | 美股報價 / K 線 / 公司基本資料 |
+| `TwseController` | `/twse` | 台股日成交資訊 / 大盤資訊 / 加權指數 K 線 |
+
+</details>
+
+<details>
+<summary><b>🔴 直播與 🎬 影片</b></summary>
+
+| Controller | 路徑 | 說明 |
+|------------|------|------|
+| `LiveRoomController` | `/rooms` | 開台、直播間列表、查詢、關台 |
+| `LiveStreamController` | `/live/{roomId}/index.m3u8` | 代理 MediaMTX 的 HLS 播放清單與分段 |
+| `VideoController` | `/video/list`、`/video/info/{file}` | 影片清單與中繼資料 |
+| `VideoStreamController` | `/video/local/{file}`、`/video/remote?url=` | Range 串流本地 / 遠端影片 |
+| `VideoAdminController` | `/video/admin` | 上傳（multipart）、刪除影片 |
+
+| WebSocket | 說明 |
+|-----------|------|
+| `/ws/chat?roomId={roomId}` | 直播聊天室 |
+| `/ws/quotes` | 即時報價推播 |
+
+</details>
+
+## 🚀 快速開始
+
+### 環境需求
 
 - JDK 21
-- PostgreSQL（或使用內建 H2 做本地測試）
-- （直播功能需要）[MediaMTX](https://github.com/bluenviron/mediamtx/releases)、[FFmpeg](https://ffmpeg.org/)
+- PostgreSQL 16（或使用內建 H2 做本地測試）
+- 直播功能需要：[MediaMTX](https://github.com/bluenviron/mediamtx/releases)；以 RTMP 推流時另需 [FFmpeg](https://ffmpeg.org/)
+
+### 1. 建立資料庫
+
+依序執行：
+
+| 檔案 | 內容 |
+|------|------|
+| [`01_DB.sql`](01_DB.sql) | 初始資料表 |
+| [`02_DB.sql`](02_DB.sql) | 概念股分類等擴充 |
+| [`DB_twse_full.sql`](DB_twse_full.sql) | 全台股資料（也可改用 `POST /api/import/twse` 匯入） |
+| [`Video.sql`](Video.sql) | 影片資料表 |
 
 ### 2. 設定
 
-專案設定集中在 [application.yml](src/main/resources/application.yml)，啟動前請確認：
+設定集中在 [`application.yml`](src/main/resources/application.yml)：
 
-- `spring.r2dbc.*`：資料庫連線資訊
-- `finnhub.api-key`：Finnhub API 金鑰
-- `app.video.upload-dir`：影片上傳存放目錄
+| 設定 | 說明 |
+|------|------|
+| `spring.r2dbc.*` | 資料庫連線 |
+| `finnhub.api-key` | [Finnhub](https://finnhub.io/) API 金鑰（建議改用環境變數 `FINNHUB_API_KEY`） |
+| `app.video.upload-dir` | 影片上傳目錄 |
 
-### 3. 啟動專案
+### 3. 啟動
 
-```powershell
-.\mvnw.cmd spring-boot:run
+```bash
+./mvnw spring-boot:run          # Windows：.\mvnw.cmd spring-boot:run
 ```
 
-啟動後預設監聽 `http://localhost:8080`，API 皆有 `/api` 前綴（見 `spring.webflux.base-path`）。
+| 頁面 | 網址 |
+|------|------|
+| 首頁 | http://localhost:8080/api/index.html |
+| 股票 | http://localhost:8080/api/stock/index.html |
+| 直播大廳 | http://localhost:8080/api/live/index.html |
+| 開台（瀏覽器直播） | http://localhost:8080/api/live/broadcast.html |
+| 觀看直播 | http://localhost:8080/api/live/watch.html?room=room001 |
+| 影片 | http://localhost:8080/api/video/video.html |
+| 影片後台 | http://localhost:8080/api/video/video-admin.html |
 
-### 4. 常用頁面
+## 🔴 直播操作
 
-```text
-http://localhost:8080/api/index.html
-http://localhost:8080/api/stock/index.html
-http://localhost:8080/api/live/index.html
-http://localhost:8080/api/live/watch.html?room=roomxxxxxx
-http://localhost:8080/api/live/broadcast.html
-http://localhost:8080/api/video/video.html
-```
-
----
-
-## 直播串流架構
-
-```text
-步驟 1                    步驟 2                     步驟 3                    步驟 4
-開 CMD 視窗 1              開 CMD 視窗 2               開 CMD 視窗 3              開瀏覽器
-    │                        │                         │                        │
-    ▼                        ▼                         ▼                        ▼
-cd C:\mediamtx          cd 影片資料夾               cd 專案資料夾             打開網址
-mediamtx.exe            ffmpeg -re ...              mvn spring-boot:run     http://localhost:8080
-    │                        │                         │                    /api/live.html
-    │ 啟動成功                │ 開始推流                  │ Netty started       ?room=room001
-    │ :1935 RTMP             │ → rtmp://               │ on port 8080           │
-    │ :8888 HLS              │   localhost:1935         │                        │
-    ▼                        ▼                         ▼                        ▼
-  等待推流 ←──────── RTMP 推流 ──────→ 代理 HLS ──────────→ 🔴 看到直播！
-```
-
-### 操作步驟
-
-1. **下載並啟動 MediaMTX**（[下載連結](https://github.com/bluenviron/mediamtx/releases)）
-
-   ```powershell
-   mediamtx.exe
-   ```
-
-   啟動成功會看到：
+1. **啟動 MediaMTX**（[下載](https://github.com/bluenviron/mediamtx/releases)）
 
    ```text
-   INF [RTMP] listener opened on :1935     # RTMP 推流入口（OBS / FFmpeg 推到這裡）
-   INF [HLS] listener opened on :8888      # HLS 播放出口（瀏覽器從這裡看）
-   INF [WebRTC] listener opened on :8889   # WebRTC（低延遲播放）
+   INF [RTMP] listener opened on :1935     # RTMP 推流入口
+   INF [HLS] listener opened on :8888      # HLS 播放出口
+   INF [WebRTC] listener opened on :8889   # WebRTC 推流 / 低延遲播放
    ```
 
-2. **安裝 FFmpeg 並推流**
+2. **推流**（擇一）
 
-   ```powershell
-   winget install ffmpeg
+   - **瀏覽器直播**：開啟 `broadcast.html`，選擇分享螢幕或鏡頭（可加麥克風）即可開台
+   - **FFmpeg 循環推送影片**：
 
-   ffmpeg -re -stream_loop -1 -i C:\Users\user\git\stock-observation\src\main\resources\videos\sample.mp4 -c copy -f flv rtmp://localhost:1935/room001
+   ```bash
+   ffmpeg -re -stream_loop -1 -i src/main/resources/videos/sample.mp4 -c copy -f flv rtmp://localhost:1935/room001
    ```
 
-3. **啟動本專案**
+3. **觀看**：開啟 `watch.html?room=room001`
 
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-
-4. **瀏覽器觀看直播**
-
-   ```text
-   http://localhost:8080/api/live/watch.html?room=room001
-   ```
-
----
-
-## 影片串流架構
+### 影片點播範例
 
 ```text
-                        ┌─────────────────────────────┐
-                        │      Spring WebFlux          │
- 瀏覽器/播放器           │                               │
- ┌──────────┐  HTTP     │  ┌─────────────────────────┐ │
- │  <video> │ ───────►  │  │  VideoStreamController  │ │
- │  元素     │ Range     │  └──────────┬──────────────┘ │
- └──────────┘ 請求      │             │                 │
-                        │  ┌──────────▼──────────────┐ │
-                        │  │   VideoStreamService     │ │
-                        │  │                          │ │
-                        │  │  ┌─────────┐ ┌────────┐ │ │
-                        │  │  │ 本地檔案 │ │WebClient│ │ │
-                        │  │  │ Resource │ │ 遠端URL │ │ │
-                        │  │  └────┬────┘ └────┬───┘ │ │
-                        │  └───────┼───────────┼─────┘ │
-                        └──────────┼───────────┼───────┘
-                                   │           │
-                           ┌───────▼───┐  ┌────▼──────────┐
-                           │ 本地磁碟   │  │  遠端影片伺服器 │
-                           │ /videos/  │  │  (CDN/S3/...) │
-                           └───────────┘  └───────────────┘
-```
-
-### 播放範例
-
-```text
-# 瀏覽器直接開本地資源
 http://localhost:8080/api/video/local/sample.mp4
-
-# 瀏覽器直接開網路影片串流
 http://localhost:8080/api/video/remote?url=https://www.w3schools.com/html/mov_bbb.mp4
 ```
 
----
+## 🔄 CI / CD
 
-## 資料庫
+push 時 [GitHub Actions](.github/workflows/ci.yml) 會：
 
-- [01_DB.sql](01_DB.sql)：初始資料表結構
-- [02_DB.sql](02_DB.sql)：後續擴充（概念股分類等）
-- [DB_twse_full.sql](DB_twse_full.sql)：TWSE 全台股資料匯入用 SQL
+1. 啟動 PostgreSQL 16 服務容器並載入資料表
+2. `./mvnw test` 執行測試
+3. `./mvnw package` 打包
+4. 建置 Docker 映像（`eclipse-temurin:21-jre-alpine`）並推送到 **GitHub Container Registry**
 
-## Log 設定
+```bash
+docker run -p 8080:8080 ghcr.io/anthonyfufu/stock-observation:latest
+```
 
-Console 只顯示 `INFO` 以上等級的訊息；SQL 除錯（R2DBC）與方法執行耗時等 `DEBUG` 細節統一寫入 `logs/stock-observation.log`（見 [logback-spring.xml](src/main/resources/logback-spring.xml)），避免開發時 console 被大量查詢訊息洗版。
+## 📂 專案結構
+
+```text
+src/main/java/com/anthonyfu/
+├── controller/     # 股票、Finnhub、TWSE、直播間、HLS 代理、影片
+├── service/        # 業務邏輯；AbstractReactiveCrudService、StockCandleProvider
+├── repository/     # R2DBC Repository
+├── handler/        # WebSocket：ChatWebSocketHandler、StockQuoteWebSocketHandler
+├── model/          # entity、finnhub、twse 回應模型
+├── config/         # R2DBC、WebClient、WebSocket 設定
+├── aspect/         # LoggingAspect（方法耗時）
+├── exception/      # GlobalExceptionHandler
+└── common/         # RangeRequest、MediaTypeResolver
+src/main/resources/
+├── static/         # 前端頁面：stock、live、video（Tailwind CSS）
+├── videos/         # 範例影片
+├── application.yml
+└── logback-spring.xml
+```
