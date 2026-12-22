@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+.DS_Store
+target
+bin
+logs
+*.log
+*.sql
+*.zip
+*.md
+Dockerfile
+.dockerignore
