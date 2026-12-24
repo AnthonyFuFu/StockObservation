@@ -10,9 +10,9 @@
 		<relativePath /> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.anthonyfu</groupId>
-	<artifactId>stock-observation</artifactId>
+	<artifactId>StockObservation</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>stock-observation</name>
+	<name>StockObservation</name>
 	<description>stock observation for Spring Boot WebFlux</description>
 	<url />
 	<licenses>

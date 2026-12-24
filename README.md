@@ -4,13 +4,13 @@
 
 **以 Spring WebFlux 打造的全反應式平台：台股 / 美股行情、概念股分類、瀏覽器直播與影片串流**
 
-[![CI](https://github.com/AnthonyFuFu/stock-observation/actions/workflows/ci.yml/badge.svg)](https://github.com/AnthonyFuFu/stock-observation/actions/workflows/ci.yml)
+[![CI](https://github.com/AnthonyFuFu/StockObservation/actions/workflows/ci.yml/badge.svg)](https://github.com/AnthonyFuFu/StockObservation/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![WebFlux](https://img.shields.io/badge/WebFlux-Reactive-6DB33F?logo=spring&logoColor=white)](https://docs.spring.io/spring-framework/reference/web/webflux.html)
 [![R2DBC](https://img.shields.io/badge/R2DBC-PostgreSQL_|_H2-4169E1?logo=postgresql&logoColor=white)](https://r2dbc.io/)
 [![MediaMTX](https://img.shields.io/badge/MediaMTX-RTMP_|_HLS_|_WebRTC-E34F26)](https://github.com/bluenviron/mediamtx)
-[![Docker](https://img.shields.io/badge/GHCR-Docker_Image-2496ED?logo=docker&logoColor=white)](https://github.com/AnthonyFuFu/stock-observation/pkgs/container/stock-observation)
+[![Docker](https://img.shields.io/badge/GHCR-Docker_Image-2496ED?logo=docker&logoColor=white)](https://github.com/AnthonyFuFu/StockObservation/pkgs/container/stockobservation)
 
 [功能特色](#-功能特色) ・
 [技術亮點](#-技術亮點) ・
@@ -202,7 +202,7 @@ push 時 [GitHub Actions](.github/workflows/ci.yml) 會：
 4. 建置 Docker 映像（`eclipse-temurin:21-jre-alpine`）並推送到 **GitHub Container Registry**
 
 ```bash
-docker run -p 8080:8080 ghcr.io/anthonyfufu/stock-observation:latest
+docker run -p 8080:8080 ghcr.io/anthonyfufu/stockobservation:1.0.1
 ```
 
 ## 📂 專案結構

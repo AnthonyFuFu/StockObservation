@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# stock-observation 正式環境 Image（Spring Boot 4 WebFlux / Java 21）
+# StockObservation 正式環境 Image（Spring Boot 4 WebFlux / Java 21）
 #
 #   docker build -t stock-observation .
 #
