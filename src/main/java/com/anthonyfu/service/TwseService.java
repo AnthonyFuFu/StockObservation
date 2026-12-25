@@ -82,6 +82,15 @@ public class TwseService implements StockCandleProvider {
                 .doOnError(error -> log.error("Error fetching company info [{}]", query, error));
     }
 
+    /** 個股指定月份的日 K；失敗時拋出錯誤，由呼叫端決定要不要快取 */
+    public Mono<List<CandlePoint>> getStockCandles(String stockCode, LocalDate month) {
+        return webClient.get()
+                .uri("/exchangeReport/STOCK_DAY?response=json&date={date}&stockNo={code}", month.format(DateTimeFormatter.BASIC_ISO_DATE), stockCode)
+                .retrieve()
+                .bodyToMono(StockDailyInfo.class)
+                .map(info -> convertToCandles(info, false));
+    }
+
     // 獲取個股日K棒資料（當月，ROC 民國年格式）
     public Mono<List<CandlePoint>> getStockCandles(String stockCode) {
         return getStockDailyInfo(stockCode)
@@ -89,7 +98,7 @@ public class TwseService implements StockCandleProvider {
                 .onErrorReturn(Collections.emptyList());
     }
 
-    // 獲取台灣加權指數歷史K棒（西元年格式）
+    // 獲取台灣加權指數指定日期當月的日K棒（證交所已停用舊的 /exchangeReport/TAIEX）
     public Mono<List<CandlePoint>> getTaiexCandles(String date) {
         String queryDate = (date != null && !date.isBlank())
                 ? date
@@ -97,10 +106,9 @@ public class TwseService implements StockCandleProvider {
 
         return webClient.get()
                 .uri(uriBuilder -> uriBuilder
-                        .path("/exchangeReport/TAIEX")
+                        .path("/rwd/zh/TAIEX/MI_5MINS_HIST")
                         .queryParam("response", "json")
                         .queryParam("date", queryDate)
-                        .queryParam("type", "ALL")
                         .build())
                 .retrieve()
                 .bodyToMono(StockDailyInfo.class)

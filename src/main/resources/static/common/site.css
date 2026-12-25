@@ -1,0 +1,73 @@
+/* 前台：黑金輕奢。漲為紅、跌為綠（台股習慣） */
+:root {
+    --bg: #0c0b09; --surface: #151310; --raised: #1d1a15; --line: #2e2920; --line-gold: #5a4a2a;
+    --gold: #cbab66; --gold-light: #ecd7a4; --text: #f2ebdc; --soft: #b8ae9b; --up: #ee6a5f; --down: #4cb58c;
+    --serif: 'Noto Serif TC', serif;
+    font-family: Manrope, 'Noto Sans TC', system-ui, sans-serif; font-size: 16px; line-height: 1.7; color: var(--text); background: var(--bg); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+main { flex: 1; width: 100%; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; } ul, ol { list-style: none; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+h1 { font-size: clamp(30px, 4.4vw, 46px); } h2 { font-size: clamp(22px, 2.6vw, 29px); } h3 { font-size: 19px; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+::selection { background: #6a5630; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wrap { width: min(1200px, 100% - 40px); margin-inline: auto; }
+.section { padding-block: clamp(36px, 5vw, 64px); }
+.section + .section { padding-top: 0; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.more { color: var(--gold); text-decoration: none; white-space: nowrap; } .more:hover { color: var(--gold-light); text-decoration: underline; }
+.page-head { padding-block: clamp(32px, 5vw, 56px) 28px; } .page-head p { color: var(--soft); margin-top: 10px; max-width: 36em; }
+.soft { color: var(--soft); } .up { color: var(--up); } .down { color: var(--down); }
+.num { font-variant-numeric: tabular-nums; }
+
+.site-head { position: sticky; top: 0; z-index: 20; background: rgb(12 11 9 / .94); border-bottom: 1px solid var(--line); }
+.site-head .wrap { display: flex; align-items: center; gap: 28px; min-height: 68px; }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 700; white-space: nowrap; }
+.site-head nav { display: flex; align-items: center; gap: 4px; flex: 1; }
+.site-head nav a { padding: 8px 14px; text-decoration: none; color: var(--soft); } .site-head nav a:hover { color: var(--text); }
+.site-head nav a[aria-current] { color: var(--gold-light); box-shadow: inset 0 -2px var(--gold); }
+.site-head .member { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.button.menu { display: none; }
+.site-foot { border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; padding-block: 26px; margin-top: 40px; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 24px; border-radius: 6px; border: 1px solid var(--line-gold); background: transparent; color: var(--gold-light); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.button:hover { background: #241f16; } .button:disabled { opacity: .55; cursor: default; }
+.button-gold { background: linear-gradient(100deg, #b8954a, #e6cf98); border-color: transparent; color: #17130b; } .button-gold:hover { background: linear-gradient(100deg, #c8a55b, #f0dcae); }
+.button-small { min-height: 40px; padding: 0 16px; font-size: 15px; }
+input, select { min-height: 46px; padding: 8px 14px; border-radius: 6px; border: 1px solid #494031; background: var(--surface); color: var(--text); font: inherit; width: 100%; } input::placeholder { color: #998f7c; }
+.empty { padding: 44px 24px; text-align: center; border: 1px solid var(--line); border-radius: 10px; color: var(--soft); } .empty .button { margin-top: 18px; }
+.message { padding: 12px 16px; border-radius: 6px; background: #2a1512; border: 1px solid #6b2e27; color: #f6c3bc; } .message.is-ok { background: #1b2119; border-color: #44583c; color: #cfe2c4; }
+.tag { display: inline-block; font-size: 14px; padding: 2px 11px; border: 1px solid var(--line-gold); border-radius: 4px; color: var(--gold-light); }
+.live { display: inline-flex; align-items: center; gap: 7px; background: #b3261e; color: #fff; font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 4px; } .live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+
+/* 專家 */
+.mentors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 22px; }
+.mentor { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; text-decoration: none; transition: border-color .2s; } .mentor:hover { border-color: var(--gold); }
+.portrait { position: relative; aspect-ratio: 16 / 9; background: radial-gradient(circle at 72% 18%, #57441f, #1c1812 62%); display: grid; place-items: center; overflow: hidden; }
+.portrait > b { font: 600 84px/1 var(--serif); color: var(--gold); opacity: .85; } .portrait video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .portrait .live { position: absolute; left: 14px; top: 14px; }
+.mentor .body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; } .mentor .meta { margin-top: auto; padding-top: 12px; display: flex; gap: 18px; color: var(--soft); font-size: 15px; }
+.mentor h3 { font-size: 22px; }
+/* 課程 */
+.courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 22px; }
+.course { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: linear-gradient(155deg, #211c13, var(--surface) 46%); border: 1px solid var(--line); border-radius: 10px; text-decoration: none; transition: border-color .2s; } .course:hover { border-color: var(--gold); }
+.course .foot { margin-top: auto; padding-top: 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--soft); font-size: 15px; } .price { color: var(--gold-light); font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 行情表 */
+.quotes { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .quotes th, .quotes td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } .quotes thead th { color: var(--soft); font-weight: 500; font-size: 14px; } .quotes .left { text-align: left; }
+.quotes tbody tr { cursor: pointer; } .quotes tbody tr:hover { background: var(--surface); } .quotes a { text-decoration: none; font-weight: 600; } .quotes small { color: var(--soft); font-size: 14px; margin-left: 9px; font-weight: 400; }
+.scroll { position: relative; overflow-x: auto; }
+.star { background: none; border: 0; padding: 6px; line-height: 0; cursor: pointer; color: #8c7f66; } .star svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; } .star[aria-pressed=true] { color: var(--gold); } .star[aria-pressed=true] svg { fill: currentColor; }
+.segments { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 3px; max-width: 100%; overflow-x: auto; } .segments button { border: 0; background: none; color: var(--soft); font: inherit; min-height: 38px; padding: 0 16px; border-radius: 4px; cursor: pointer; white-space: nowrap; } .segments button[aria-pressed=true] { background: #2d2618; color: var(--gold-light); font-weight: 600; }
+.chart { position: relative; } .chart-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soft); text-align: center; padding: 20px; }
+
+@media (max-width: 900px) {
+    .site-head .wrap { gap: 12px; flex-wrap: wrap; } .button.menu { display: inline-flex; min-height: 42px; padding: 0 16px; }
+    .site-head nav { display: none; order: 3; flex: 1 0 100%; flex-direction: column; align-items: stretch; padding-bottom: 14px; } .site-head nav.is-open { display: flex; } .site-head nav a { padding: 12px 4px; } .site-head nav a[aria-current] { box-shadow: none; }
+}
+@media (max-width: 460px) { .site-head .member .button { max-width: 92px; display: block; line-height: 38px; overflow: hidden; text-overflow: ellipsis; } .brand span { font-size: 15px; } .site-head .member .button { padding: 0 13px; } .button.menu { padding: 0 12px; } .wrap { width: calc(100% - 32px); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

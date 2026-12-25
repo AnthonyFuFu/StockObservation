@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page((${form.id == null} ? '新增課程' : ${form.title}), ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button" th:href="@{/admin/courses}">返回列表</a></div>
+<div class="page-body">
+    <form th:action="@{/admin/courses}" th:object="${form}" method="post" class="form">
+        <input type="hidden" th:field="*{id}">
+        <div class="panel fields">
+            <div class="field full"><label for="title">課程名稱</label><input th:field="*{title}" maxlength="100" required><p class="error" th:errors="*{title}"></p></div>
+            <div class="field full"><label for="summary">簡短說明</label><input th:field="*{summary}" maxlength="200" required><p class="hint">顯示在課程列表</p><p class="error" th:errors="*{summary}"></p></div>
+            <div class="field full"><label for="description">課程介紹</label><textarea th:field="*{description}" rows="6" maxlength="5000"></textarea><p class="error" th:errors="*{description}"></p></div>
+            <div class="field"><label for="mentorId">授課專家</label><select th:field="*{mentorId}" required><option value="">請選擇</option><option th:each="m : ${mentors}" th:value="${m.id()}" th:text="${m.name()}"></option></select><p class="error" th:errors="*{mentorId}"></p></div>
+            <div class="field"><label for="level">程度</label><select th:field="*{level}"><option th:each="l : ${levels}" th:value="${l}" th:text="${l}"></option></select><p class="error" th:errors="*{level}"></p></div>
+            <div class="field"><label for="price">售價（新台幣）</label><input type="number" min="0" max="1000000" th:field="*{price}" required><p class="hint">0 元代表免費，會員可直接觀看</p><p class="error" th:errors="*{price}"></p></div>
+            <div class="field check"><label><input type="checkbox" th:field="*{published}">在前台上架</label></div>
+        </div>
+        <div class="form-actions"><button type="submit" class="button button-primary">儲存</button>
+            <button type="submit" class="button button-danger push" th:if="*{id != null}" th:formaction="@{/admin/courses/{id}/delete(id=*{id})}" formnovalidate th:data-confirm="${'要刪除「' + form.title + '」和所有單元嗎？'}">刪除</button></div>
+    </form>
+    <section class="panel" th:if="${form.id != null}">
+        <div class="panel-head"><h2>課程單元</h2></div>
+        <p class="note">放進單元的影片只有購買後才能觀看；勾選「試看」的單元所有人都能看。</p>
+        <form th:each="l : ${lessons}" th:action="@{/admin/courses/{id}/lessons(id=${form.id})}" method="post" class="lesson">
+            <input type="hidden" name="id" th:value="${l.id}">
+            <label>順序<input type="number" name="sortOrder" th:value="${l.sortOrder}"></label>
+            <label class="grow">單元名稱<input name="title" th:value="${l.title}" maxlength="100" required></label>
+            <label class="grow">影片<select name="videoFilename"><option value="">尚未提供</option><option th:each="v : ${videos}" th:value="${v.filename}" th:text="${v.title}" th:selected="${v.filename == l.videoFilename}"></option></select></label>
+            <label class="inline"><input type="checkbox" name="preview" value="true" th:checked="${l.isPreview}">試看</label>
+            <span class="lesson-actions"><button type="submit" class="button button-small">儲存</button><button type="submit" class="button button-small button-danger" th:formaction="@{/admin/courses/{id}/lessons/{lesson}/delete(id=${form.id},lesson=${l.id})}" formnovalidate th:data-confirm="${'要刪除單元「' + l.title + '」嗎？'}">刪除</button></span>
+        </form>
+        <form th:action="@{/admin/courses/{id}/lessons(id=${form.id})}" method="post" class="lesson is-new">
+            <label>順序<input type="number" name="sortOrder" th:value="${lessons.size() + 1}"></label>
+            <label class="grow">新單元名稱<input name="title" maxlength="100" required></label>
+            <label class="grow">影片<select name="videoFilename"><option value="">尚未提供</option><option th:each="v : ${videos}" th:value="${v.filename}" th:text="${v.title}"></option></select></label>
+            <label class="inline"><input type="checkbox" name="preview" value="true">試看</label>
+            <span class="lesson-actions"><button type="submit" class="button button-small button-primary">新增</button></span>
+        </form>
+    </section>
+</div>
+</body>
+</html>

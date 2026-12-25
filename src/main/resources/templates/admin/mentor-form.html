@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page((${form.id == null} ? '新增專家' : ${form.name}), ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button" th:href="@{/admin/mentors}">返回列表</a></div>
+<div class="page-body">
+    <form th:action="@{/admin/mentors}" th:object="${form}" method="post" class="form">
+        <input type="hidden" th:field="*{id}">
+        <div class="panel fields">
+            <div class="field"><label for="name">姓名</label><input th:field="*{name}" maxlength="50" required><p class="error" th:errors="*{name}"></p></div>
+            <div class="field"><label for="years">投資年資</label><input type="number" min="0" max="80" th:field="*{years}" required><p class="error" th:errors="*{years}"></p></div>
+            <div class="field full"><label for="headline">一句話介紹</label><input th:field="*{headline}" maxlength="100" required><p class="error" th:errors="*{headline}"></p></div>
+            <div class="field full"><label for="specialties">專長</label><input th:field="*{specialties}" maxlength="200" placeholder="例如：半導體、籌碼分析、ETF 配置"><p class="hint">用「、」分隔</p><p class="error" th:errors="*{specialties}"></p></div>
+            <div class="field full"><label for="bio">自我介紹</label><textarea th:field="*{bio}" rows="5" maxlength="2000"></textarea><p class="error" th:errors="*{bio}"></p></div>
+            <div class="field full"><label for="credentials">資歷</label><textarea th:field="*{credentials}" rows="5" maxlength="2000" placeholder="2018–2024｜投信研究員"></textarea><p class="hint">每行一項，年份與內容用「｜」分隔。請填寫查證過的資料。</p><p class="error" th:errors="*{credentials}"></p></div>
+        </div>
+        <div class="panel fields">
+            <div class="field"><label for="introVideo">介紹影片</label><select th:field="*{introVideo}"><option value="">沒有影片</option><option th:each="v : ${videos}" th:value="${v.filename}" th:text="${v.title}"></option></select><p class="hint">先到<a th:href="@{/admin/videos}">影片</a>上傳</p></div>
+            <div class="field"><label for="userId">直播帳號</label><select th:field="*{userId}"><option value="">不連結</option><option th:each="u : ${accounts}" th:value="${u.id}" th:text="${u.username}"></option></select><p class="hint">列出角色為「專家」的<a th:href="@{/admin/members}">會員</a>，連結後可以開直播</p><p class="error" th:errors="*{userId}"></p></div>
+            <div class="field"><label for="sortOrder">顯示順序</label><input type="number" th:field="*{sortOrder}" required><p class="hint">數字小的排前面</p><p class="error" th:errors="*{sortOrder}"></p></div>
+            <div class="field check"><label><input type="checkbox" th:field="*{published}">在前台顯示</label></div>
+        </div>
+        <div class="form-actions"><button type="submit" class="button button-primary">儲存</button>
+            <button type="submit" class="button button-danger push" th:if="*{id != null}" th:formaction="@{/admin/mentors/{id}/delete(id=*{id})}" formnovalidate th:data-confirm="${'要刪除「' + form.name + '」嗎？訂閱紀錄也會一起刪除。'}">刪除</button></div>
+    </form>
+</div>
+</body>
+</html>

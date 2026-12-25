@@ -1,11 +1,39 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <!-- 根目錄轉導頁：實際首頁已搬到 /api/stock/index.html -->
-    <meta http-equiv="refresh" content="0; url=/api/stock/index.html">
-    <script>location.replace('/api/stock/index.html');</script>
-    <title>Stock Observation</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock Observation｜看盤、直播與投資課程</title>
+    <link rel="icon" href="/api/common/icon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="/api/common/site.css">
+    <link rel=stylesheet href=/api/home.css>
+    <script type="module" src="/api/home.js"></script>
 </head>
-<body></body>
+<body>
+<header class="site-head"></header>
+<main>
+    <section class="hero">
+        <div class="wrap">
+            <div class="hero-text">
+                <h1>看懂市場，<br>跟對人學。</h1>
+                <p>查看台股行情，認識專家的資歷與觀點，訂閱後進入直播間。</p>
+                <p class="hero-actions"><a class="button button-gold" href="/api/mentor/index.html">認識專家</a><a class="button" href="/api/stock/index.html">開始看盤</a></p>
+            </div>
+            <a class="index-card" href="/api/stock/stock.html?symbol=TAIEX">
+                <span class="index-name">加權指數<small id="index-date"></small></span>
+                <span class="index-value num" id="index-value">–</span>
+                <span class="index-change num" id="index-change"></span>
+                <span class="chart" id="index-chart"></span>
+            </a>
+        </div>
+    </section>
+    <section class="section wrap"><div class="section-head"><h2>今日焦點</h2><a class="more" href="/api/stock/index.html">完整行情</a></div><div class="movers" id="movers"></div></section>
+    <section class="section wrap"><div class="section-head"><h2>專家</h2><a class="more" href="/api/mentor/index.html">所有專家</a></div><div id="mentors"></div></section>
+    <section class="section wrap"><div class="section-head"><h2>課程</h2><a class="more" href="/api/course/index.html">所有課程</a></div><div id="courses"></div></section>
+</main>
+<footer class="site-foot"></footer>
+</body>
 </html>

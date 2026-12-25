@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('股票資料', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><form th:action="@{/admin/stocks/import}" method="post"><button type="submit" class="button" data-confirm="要從證交所重新匯入全部上市、上櫃股票嗎？約需 30 到 60 秒。" data-busy="匯入中，請稍候">重新匯入</button></form></div>
+<div class="page-body"><section class="panel">
+    <form method="get" class="search" role="search"><label class="sr" for="q">搜尋股票</label><input id="q" type="search" name="q" th:value="${q}" placeholder="代號或名稱"><button type="submit" class="button">搜尋</button><span class="note" th:text="${'共 ' + #numbers.formatInteger(total, 1, 'COMMA') + ' 檔，最多顯示 100 檔'}"></span></form>
+    <p class="empty" th:if="${#lists.isEmpty(stocks)}">沒有符合的股票</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(stocks)}"><table>
+        <thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>產業</th><th>掛牌日期</th></tr></thead>
+        <tbody><tr th:each="s : ${stocks}"><th scope="row"><a th:href="@{/stock/stock.html(symbol=${s.symbol})}" th:text="${s.symbol}"></a></th><td th:text="${s.name}"></td><td th:text="${s.marketType == 'TPEx' ? '上櫃' : '上市'}"></td><td th:text="${s.sector}"></td><td th:text="${s.listedDate}"></td></tr></tbody>
+    </table></div>
+</section></div>
+</body>
+</html>

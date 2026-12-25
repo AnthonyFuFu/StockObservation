@@ -22,4 +22,7 @@ public interface StockRepository extends ReactiveCrudRepository<Stock, Long> {
     
     @Query("SELECT s.* FROM stocks s JOIN stock_quotes q ON s.id = q.stock_id ORDER BY q.change_percent ASC LIMIT :limit")
     Flux<Stock> findTopLosers(int limit);
+
+    @Query("SELECT * FROM stocks WHERE symbol ILIKE :keyword || '%' OR name ILIKE '%' || :keyword || '%' ORDER BY symbol LIMIT :limit")
+    Flux<Stock> search(String keyword, int limit);
 }

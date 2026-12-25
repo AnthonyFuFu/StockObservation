@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>註冊｜Stock Observation</title>
+    <link rel="icon" href="/api/common/icon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="/api/common/site.css">
+    <link rel=stylesheet href=account.css>
+    <script type="module" src="login.js"></script>
+</head>
+<body>
+<header class="site-head"></header>
+<main class="wrap"><div class="auth"><h1>註冊</h1><p class="soft">建立帳號後就能訂閱專家。</p>
+    <form id="form" data-register><label for="username">帳號</label><input id="username" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{4,30}" title="4 到 30 個英文、數字或底線" required><p class="hint">4 到 30 個英文、數字或底線</p>
+    <label for="displayName">顯示名稱</label><input id="displayName" name="displayName" maxlength="50" autocomplete="nickname" required><p class="hint">會顯示在直播聊天室</p>
+    <label for="email">Email</label><input id="email" name="email" type="email" maxlength="100" autocomplete="email" required>
+    <label for="password">密碼</label><input id="password" name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password" required><p class="hint">至少 10 個字元</p>
+    <p class="message" id="error" role="alert" hidden></p><button type="submit" class="button button-gold">建立帳號</button></form><p>已經有帳號？<a class="more" id="other" href="login.html">登入</a></p></div></main>
+<footer class="site-foot"></footer>
+</body>
+</html>

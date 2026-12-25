@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -16,19 +17,20 @@ public class LiveRoomService {
 
     private final ConcurrentHashMap<String, LiveRoom> rooms = new ConcurrentHashMap<>();
 
-    /** 建立直播間 */
-    public Mono<LiveRoom> createRoom(String roomId, String title, String streamerName) {
-        return Mono.fromSupplier(() -> {
-            LiveRoom room = LiveRoom.create(roomId, title, streamerName);
-            rooms.put(roomId, room);
-            return room;
-        });
+    /** 建立直播間；同一個房間 ID 只有原本的開台者可以重新開台 */
+    public Mono<LiveRoom> createRoom(String roomId, String title, String streamerName, Long ownerId, Long mentorId) {
+        return Mono.fromSupplier(() -> rooms.compute(roomId, (id, existing) -> {
+            if (existing != null && !existing.ownerId().equals(ownerId)) {
+                throw new IllegalArgumentException("這個房間 ID 正在使用中");
+            }
+            return LiveRoom.create(roomId, title, streamerName, ownerId, mentorId);
+        }));
     }
 
     /** 取得直播間資訊 */
     public Mono<LiveRoom> getRoom(String roomId) {
         return Mono.justOrEmpty(rooms.get(roomId))
-                .switchIfEmpty(Mono.error(new RuntimeException("直播間不存在: " + roomId)));
+                .switchIfEmpty(Mono.error(new NoSuchElementException("直播間不存在: " + roomId)));
     }
 
     /** 取得所有上線中的直播間 */

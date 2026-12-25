@@ -16,6 +16,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.NoSuchElementException;
 
 @Service
 public class VideoStreamService {
@@ -35,15 +36,19 @@ public class VideoStreamService {
 	/**
 	 * 串流本地影片，支援 Range 請求（瀏覽器拖曳進度條）
 	 */
-	public Mono<ResponseEntity<byte[]>> streamLocal(String filename, String rangeHeader) {
+	public Mono<ResponseEntity<Object>> streamLocal(String filename, String rangeHeader) {
 		return loadResource(filename).map(resource -> {
+			// 沒有 Range 時整份以串流送出，不把整部影片讀進記憶體
+			if (rangeHeader == null) {
+				return ResponseEntity.ok().contentType(MediaTypeResolver.resolve(filename)).body((Object) resource);
+			}
 			long fileSize = getContentLength(resource);
 			RangeRequest range = RangeRequest.of(rangeHeader, fileSize);
 			byte[] data = readBytes(resource, range.start(), range.end());
 
 			return ResponseEntity.status(range.status()).contentType(MediaTypeResolver.resolve(filename))
 					.header("Accept-Ranges", "bytes").header("Content-Range", range.contentRangeHeader(data.length))
-					.contentLength(data.length).body(data);
+					.contentLength(data.length).body((Object) data);
 		});
 	}
 
@@ -70,7 +75,7 @@ public class VideoStreamService {
 
 	private Mono<Resource> loadResource(String filename) {
 		return videoStorageService.resolve(filename)
-				.switchIfEmpty(Mono.error(new RuntimeException("影片不存在: " + filename)));
+				.switchIfEmpty(Mono.error(new NoSuchElementException("影片不存在: " + filename)));
 	}
 
 

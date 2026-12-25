@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, actions, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title + '｜Stock Observation 後台'}">後台</title>
+    <link rel="icon" th:href="@{/common/icon.svg}" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+    <link rel="stylesheet" th:href="@{/admin/assets/admin.css}">
+    <script th:src="@{/admin/assets/admin.js}" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到內容</a>
+<header class="bar">
+    <a class="brand" th:href="@{/admin}"><img th:src="@{/common/icon.svg}" alt="" width="28" height="28"><span>Stock Observation</span></a>
+    <button type="button" class="menu-button" aria-expanded="false" aria-controls="menu">選單</button>
+</header>
+<aside class="side" id="menu">
+    <a class="brand" th:href="@{/admin}"><img th:src="@{/common/icon.svg}" alt="" width="32" height="32"><span>Stock Observation<small>管理後台</small></span></a>
+    <nav aria-label="後台功能">
+        <a th:href="@{/admin}" th:aria-current="${section == 'home'} ? 'page'">總覽</a>
+        <p>營運</p>
+        <a th:href="@{/admin/orders}" th:aria-current="${section == 'orders'} ? 'page'">訂單</a>
+        <a th:href="@{/admin/members}" th:aria-current="${section == 'members'} ? 'page'">會員</a>
+        <a th:href="@{/admin/live}" th:aria-current="${section == 'live'} ? 'page'">直播監看</a>
+        <p>內容</p>
+        <a th:href="@{/admin/mentors}" th:aria-current="${section == 'mentors'} ? 'page'">專家</a>
+        <a th:href="@{/admin/courses}" th:aria-current="${section == 'courses'} ? 'page'">課程</a>
+        <a th:href="@{/admin/videos}" th:aria-current="${section == 'videos'} ? 'page'">影片</a>
+        <a th:href="@{/admin/stocks}" th:aria-current="${section == 'stocks'} ? 'page'">股票資料</a>
+    </nav>
+    <div class="account">
+        <a th:href="@{/admin/password}" th:text="${me.displayName()}" title="修改密碼">管理員</a>
+        <form th:action="@{/admin/logout}" method="post"><button type="submit" class="link">登出</button></form>
+        <a class="to-site" th:href="@{/index.html}">查看前台</a>
+    </div>
+</aside>
+<main id="main">
+    <div class="head">
+        <h1 th:text="${title}">標題</h1>
+        <div class="head-actions"><th:block th:replace="${actions}"/></div>
+    </div>
+    <p th:if="${flash != null}" class="notice" th:classappend="${flash.error()} ? 'is-error'" role="status" th:text="${flash.message()}"></p>
+    <th:block th:replace="${content}"/>
+</main>
+<dialog class="confirm"><p></p><form method="dialog"><button value="no" class="button">返回</button><button value="yes" class="button button-danger">確定</button></form></dialog>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('專家', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button button-primary" th:href="@{/admin/mentors/new}">新增專家</a></div>
+<div class="page-body"><section class="panel">
+    <p class="empty" th:if="${#lists.isEmpty(mentors)}">還沒有專家。新增後會顯示在前台，會員就能訂閱。</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(mentors)}"><table>
+        <thead><tr><th>姓名</th><th>介紹</th><th class="num">訂閱</th><th class="num">課程</th><th>直播帳號</th><th>前台</th></tr></thead>
+        <tbody><tr th:each="m : ${mentors}">
+            <th scope="row"><a th:href="@{/admin/mentors/{id}(id=${m.id()})}" th:text="${m.name()}"></a></th>
+            <td class="wide" th:text="${m.headline()}"></td><td class="num" th:text="${m.subscribers()}"></td><td class="num" th:text="${m.courses()}"></td>
+            <td th:text="${m.userId() == null ? '未連結' : '已連結'}"></td>
+            <td><span class="tag" th:classappend="${m.isPublished()} ? 'is-paid'" th:text="${m.isPublished() ? '顯示中' : '未顯示'}"></span></td>
+        </tr></tbody>
+    </table></div>
+</section></div>
+</body>
+</html>

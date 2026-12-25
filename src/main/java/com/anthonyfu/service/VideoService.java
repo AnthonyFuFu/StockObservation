@@ -25,7 +25,7 @@ public class VideoService {
 
 	/** 取得所有影片清單（資料來自 DB videos 表，可自由新增/編輯資料列來擴充） */
 	public Flux<VideoInfo> listVideos() {
-		return videoRepository.findAllByOrderByCategoryAscTitleAsc().flatMap(this::toVideoInfo);
+		return videoRepository.findAllByOrderByCategoryAscTitleAsc().flatMapSequential(this::toVideoInfo);
 	}
 
 	/** 依檔名取得單一影片詳細資訊 */

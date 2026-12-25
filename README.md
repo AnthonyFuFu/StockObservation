@@ -2,7 +2,7 @@
 
 # 📈 Stock Observation（股票觀測與直播平台）
 
-**以 Spring WebFlux 打造的全反應式平台：台股 / 美股行情、概念股分類、瀏覽器直播與影片串流**
+**以 Spring WebFlux 打造的全反應式投資學習平台：看盤、專家介紹、訂閱直播、付費課程，以及 Thymeleaf 管理後台**
 
 [![CI](https://github.com/AnthonyFuFu/StockObservation/actions/workflows/ci.yml/badge.svg)](https://github.com/AnthonyFuFu/StockObservation/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
@@ -29,7 +29,10 @@
 | | 功能 | 說明 |
 |:---:|---|---|
 | 📊 | **股票資料** | 台股（TWSE / TPEx）與美股（Finnhub）即時報價、歷史股價、漲跌幅排行、熱門標的 |
-| 🕯️ | **K 線圖** | ApexCharts 蠟燭圖與走勢面積圖，台股、美股共用同一套 `StockCandleProvider` 介面 |
+| 🕯️ | **K 線圖** | TradingView Lightweight Charts 蠟燭圖、成交量與走勢圖，台股、美股共用同一套 `StockCandleProvider` 介面 |
+| 👤 | **專家與訂閱** | 介紹影片、資歷與專長；訂閱後才能觀看該專家的直播與聊天室 |
+| 🎓 | **付費課程** | 課程單元可設定試看；下單後由管理員確認收款，才會開通影片（目前沒有串接線上金流） |
+| 🛠️ | **管理後台** | 營運總覽、訂單、會員、專家、課程、影片、股票資料與即時直播監看 |
 | 🏷️ | **概念股分類** | AI、半導體等分類與股票的多對多關聯，可雙向查詢 |
 | 📥 | **一鍵匯入全台股** | 從 TWSE 開放資料匯入上市 + 上櫃全部股票基本資料（約 30 ~ 60 秒） |
 | 🔴 | **瀏覽器直播** | 不用裝 OBS：瀏覽器分享**螢幕或鏡頭**，以 **WebRTC（WHIP）** 推流到 MediaMTX；也支援 OBS / FFmpeg 以 RTMP 推流 |
@@ -43,6 +46,8 @@
 | 主題 | 做法 |
 |------|------|
 | **全反應式** | WebFlux + Netty，Controller、Service、Repository 全程回傳 `Mono` / `Flux`，不阻塞執行緒 |
+| **Thymeleaf + WebFlux** | 後台由伺服器產生 HTML；直播監看以 SSE 推送重新產生的片段，瀏覽器直接換上 |
+| **Spring Security** | 反應式安全鏈：角色權限、BCrypt、CSRF、CSP、登入次數限制；停用帳號或改密碼會立即失效 |
 | **R2DBC** | Spring Data R2DBC 非阻塞存取 PostgreSQL；開發可切換 H2；實體繼承 `Auditable` 自動填入建立 / 更新時間 |
 | **泛型 CRUD** | `AbstractReactiveCrudService<T, ID, R>` 抽出共用的增刪改查，各 Service 只寫自己的業務邏輯 |
 | **WebClient** | 非阻塞呼叫 Finnhub、TWSE API，以及代理遠端影片的 Range 請求 |
@@ -57,7 +62,7 @@
 
 ```mermaid
 flowchart LR
-    B["瀏覽器<br>Tailwind + ApexCharts + hls.js"] -->|"REST / WebSocket"| APP["Spring WebFlux<br>Netty :8080"]
+    B["瀏覽器<br>ES Modules + Lightweight Charts + hls.js"] -->|"REST / WebSocket"| APP["Spring WebFlux<br>Netty :8080"]
     APP -->|"R2DBC"| DB[("PostgreSQL / H2")]
     APP -->|"WebClient"| EXT["Finnhub ・ TWSE / TPEx"]
     APP -->|"代理 HLS"| MTX["MediaMTX"]
@@ -102,6 +107,21 @@ sequenceDiagram
 </details>
 
 <details>
+<summary><b>👤 會員、專家與課程</b></summary>
+
+| 路徑 | 說明 |
+|------|------|
+| `/auth/me`、`/auth/register`、`/auth/login`、`/auth/logout` | 登入狀態、註冊、登入、登出 |
+| `/mentors`、`/mentors/{id}`、`/mentors/{id}/subscription` | 專家列表、介紹、訂閱（POST）與取消（DELETE） |
+| `/courses`、`/courses/{id}`、`/courses/{id}/order` | 課程列表、內容、下單（POST） |
+| `/me` | 我的訂閱與訂單 |
+| `/market/stocks`、`/market/candles/{symbol}` | 看盤列表與日 K（有快取） |
+
+寫入動作要在 `X-XSRF-TOKEN` 標頭帶上 `XSRF-TOKEN` Cookie 的值；股票、報價、概念股與匯入的寫入限管理員。
+
+</details>
+
+<details>
 <summary><b>🔴 直播與 🎬 影片</b></summary>
 
 | Controller | 路徑 | 說明 |
@@ -109,7 +129,7 @@ sequenceDiagram
 | `LiveRoomController` | `/rooms` | 開台、直播間列表、查詢、關台 |
 | `LiveStreamController` | `/live/{roomId}/index.m3u8` | 代理 MediaMTX 的 HLS 播放清單與分段 |
 | `VideoController` | `/video/list`、`/video/info/{file}` | 影片清單與中繼資料 |
-| `VideoStreamController` | `/video/local/{file}`、`/video/remote?url=` | Range 串流本地 / 遠端影片 |
+| `VideoStreamController` | `/video/local/{file}`、`/video/remote?url=` | Range 串流本地 / 遠端影片（課程影片需購買；遠端限管理員） |
 | `VideoAdminController` | `/video/admin` | 上傳（multipart）、刪除影片 |
 
 | WebSocket | 說明 |
@@ -137,6 +157,8 @@ sequenceDiagram
 | [`02_DB.sql`](02_DB.sql) | 概念股分類等擴充 |
 | [`DB_twse_full.sql`](DB_twse_full.sql) | 全台股資料（也可改用 `POST /api/import/twse` 匯入） |
 | [`Video.sql`](Video.sql) | 影片資料表 |
+| [`03_DB.sql`](03_DB.sql) | 會員角色、專家、訂閱、課程、訂單 |
+| [`Demo.sql`](Demo.sql) | 選用：開發用示範資料（虛構人物，請勿匯入正式資料庫） |
 
 ### 2. 設定
 
@@ -147,6 +169,8 @@ sequenceDiagram
 | `spring.r2dbc.*` | 資料庫連線 |
 | `finnhub.api-key` | [Finnhub](https://finnhub.io/) API 金鑰（建議改用環境變數 `FINNHUB_API_KEY`） |
 | `app.video.upload-dir` | 影片上傳目錄 |
+| `APP_ADMIN_USERNAME`、`APP_ADMIN_PASSWORD` | 第一次啟動時建立的後台管理員（環境變數，密碼至少 12 碼）；已有管理員時不使用 |
+| `app.mediamtx.hls-url` | MediaMTX 的 HLS 位址，預設 `http://localhost:8888` |
 
 ### 3. 啟動
 
@@ -162,7 +186,9 @@ sequenceDiagram
 | 開台（瀏覽器直播） | http://localhost:8080/api/live/broadcast.html |
 | 觀看直播 | http://localhost:8080/api/live/watch.html?room=room001 |
 | 影片 | http://localhost:8080/api/video/video.html |
-| 影片後台 | http://localhost:8080/api/video/video-admin.html |
+| 專家 | http://localhost:8080/api/mentor/index.html |
+| 課程 | http://localhost:8080/api/course/index.html |
+| 管理後台 | http://localhost:8080/api/admin |
 
 ## 🔴 直播操作
 
@@ -176,20 +202,19 @@ sequenceDiagram
 
 2. **推流**（擇一）
 
-   - **瀏覽器直播**：開啟 `broadcast.html`，選擇分享螢幕或鏡頭（可加麥克風）即可開台
+   - **瀏覽器直播**：到後台把會員角色改為「專家」並連結專家資料，登入後開啟 `broadcast.html`，選擇分享螢幕或鏡頭（可加麥克風）即可開台
    - **FFmpeg 循環推送影片**：
 
    ```bash
    ffmpeg -re -stream_loop -1 -i src/main/resources/videos/sample.mp4 -c copy -f flv rtmp://localhost:1935/room001
    ```
 
-3. **觀看**：開啟 `watch.html?room=room001`
+3. **觀看**：先開台（建立直播間），訂閱該專家的會員即可開啟 `watch.html?room=room001`
 
 ### 影片點播範例
 
 ```text
 http://localhost:8080/api/video/local/sample.mp4
-http://localhost:8080/api/video/remote?url=https://www.w3schools.com/html/mov_bbb.mp4
 ```
 
 ## 🔄 CI / CD
@@ -214,12 +239,14 @@ src/main/java/com/anthonyfu/
 ├── repository/     # R2DBC Repository
 ├── handler/        # WebSocket：ChatWebSocketHandler、StockQuoteWebSocketHandler
 ├── model/          # entity、finnhub、twse 回應模型
-├── config/         # R2DBC、WebClient、WebSocket 設定
+├── config/         # R2DBC、WebClient、WebSocket、Spring Security 設定
+├── security/       # 登入使用者、登入次數限制、管理員初始化
 ├── aspect/         # LoggingAspect（方法耗時）
 ├── exception/      # GlobalExceptionHandler
 └── common/         # RangeRequest、MediaTypeResolver
 src/main/resources/
-├── static/         # 前端頁面：stock、live、video（Tailwind CSS）
+├── static/         # 前台頁面：stock、mentor、live、course、video、account
+├── templates/      # 管理後台（Thymeleaf）
 ├── videos/         # 範例影片
 ├── application.yml
 └── logback-spring.xml

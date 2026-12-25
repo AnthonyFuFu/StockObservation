@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('訂單', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body"><section class="panel">
+    <nav class="tabs" aria-label="訂單狀態"><a th:href="@{/admin/orders}" th:aria-current="${status == ''} ? 'true'">全部</a><a th:href="@{/admin/orders(status='PENDING')}" th:aria-current="${status == 'PENDING'} ? 'true'">待付款</a><a th:href="@{/admin/orders(status='PAID')}" th:aria-current="${status == 'PAID'} ? 'true'">已付款</a><a th:href="@{/admin/orders(status='CANCELLED')}" th:aria-current="${status == 'CANCELLED'} ? 'true'">已取消</a></nav>
+    <p class="empty" th:if="${#lists.isEmpty(orders)}">沒有符合的訂單</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(orders)}"><table>
+        <thead><tr><th class="num">編號</th><th>課程</th><th>會員</th><th class="num">金額</th><th>下單時間</th><th>狀態</th><th><span class="sr">操作</span></th></tr></thead>
+        <tbody><tr th:each="o : ${orders}">
+            <td class="num" th:text="${o.id()}"></td>
+            <td class="wide"><b th:text="${o.courseTitle()}"></b><small th:text="${o.mentorName()}"></small></td>
+            <td><span th:text="${o.displayName() ?: o.username()}"></span><small th:text="${o.username()}"></small></td>
+            <td class="num" th:text="${#numbers.formatInteger(o.price(), 1, 'COMMA')}"></td>
+            <td th:text="${#temporals.format(o.createdAt(), 'yyyy/MM/dd HH:mm')}"></td>
+            <td><span class="tag" th:classappend="${'is-' + #strings.toLowerCase(o.status())}" th:text="${o.status() == 'PAID' ? '已付款' : (o.status() == 'PENDING' ? '待付款' : '已取消')}"></span><small th:if="${o.handledBy() != null}" th:text="${o.handledBy() + ' ' + #temporals.format(o.handledAt(), 'MM/dd HH:mm')}"></small></td>
+            <td><form method="post" class="row-actions" th:if="${o.status() == 'PENDING'}" th:action="@{/admin/orders/{id}/paid(id=${o.id()})}">
+                <button type="submit" class="button button-small button-primary" th:data-confirm="${'確定已收到訂單 ' + o.id() + ' 的款項嗎？確認後會員就能觀看課程。'}">確認收款</button>
+                <button type="submit" class="button button-small" th:formaction="@{/admin/orders/{id}/cancel(id=${o.id()})}" th:data-confirm="${'要取消訂單 ' + o.id() + ' 嗎？'}">取消</button></form></td>
+        </tr></tbody>
+    </table></div>
+</section></div>
+</body>
+</html>

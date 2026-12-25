@@ -1,0 +1,47 @@
+import { $, API, api, html, loginUrl, render } from '../common/site.js';
+
+const roomId = new URLSearchParams(location.search).get('room') ?? '';
+const path = encodeURIComponent(roomId);
+const gate = (title, text, url, label) => render('#page', html`<div class="wrap"><div class="gate"><h1>${title}</h1><p class="soft">${text}</p><a class="button button-gold" href="${url}">${label}</a></div></div>`);
+
+async function open() {
+    let room, access;
+    try { [room, access] = await Promise.all([api(`/rooms/${path}`), api(`/rooms/${path}/access`)]); }
+    catch (e) { return gate('直播已經結束', '這個直播間不存在，或是已經收播。', `${API}/live/index.html`, '查看其他直播'); }
+    document.title = `${room.title}｜Stock Observation`;
+    if (!access.signedIn) return gate(room.title, `這是${room.streamerName}的直播，登入並訂閱後就能觀看。`, loginUrl(), '登入');
+    if (!access.allowed) return gate(room.title, `訂閱${room.streamerName}後就能觀看直播並參與聊天室。`, room.mentorId ? `${API}/mentor/detail.html?id=${room.mentorId}` : `${API}/mentor/index.html`, '前往訂閱');
+    render('#page', html`<div class="theater"><section class="stage"><video id="video" controls autoplay muted playsinline></video><div class="info"><span class="live">直播中</span><h1>${room.title}</h1><p class="soft">${room.streamerName}</p><p class="soft" id="status" role="status">正在連線</p></div></section>
+        <aside class="chat"><h2>聊天室</h2><div class="messages" id="messages" role="log"></div><form id="chat"><label class="sr" for="text">訊息</label><input id="text" maxlength="300" placeholder="輸入訊息" autocomplete="off" required><button type="submit" class="button">送出</button></form></aside></div>`);
+    play();
+    chat();
+}
+
+/** 畫面由後端代理，每次請求都會檢查訂閱 */
+async function play() {
+    const video = $('#video'), status = $('#status'), source = `${API}/live/${path}/index.m3u8`;
+    const waiting = '等待畫面，會自動重試';
+    if (!window.Hls) await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = `${API}/vendor/hls.light.min.js`; s.onload = resolve; s.onerror = reject; document.head.append(s); });
+    if (!Hls.isSupported()) { video.src = source; status.textContent = ''; return; } // Safari 直接播放
+    const hls = new Hls({ lowLatencyMode: false });
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { status.textContent = '目前為靜音，可以在播放器開啟聲音'; video.play().catch(() => {}); });
+    hls.on(Hls.Events.ERROR, (event, data) => { if (data.fatal) { status.textContent = waiting; hls.destroy(); setTimeout(play, 5000); } });
+    hls.loadSource(source);
+    hls.attachMedia(video);
+}
+
+let socket;
+const say = content => { const box = $('#messages'), bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.insertAdjacentHTML('beforeend', content.text); while (box.children.length > 300) box.firstChild.remove(); if (bottom) box.scrollTop = box.scrollHeight; };
+function chat() {
+    socket = new WebSocket(`${location.origin.replace('http', 'ws')}${API}/ws/chat?roomId=${path}`);
+    socket.onopen = () => say(html`<p class="note">已進入聊天室</p>`);
+    socket.onmessage = event => { const m = JSON.parse(event.data); say(html`<p title="${m.time}"><b>${m.user}</b>${m.message}</p>`); };
+    socket.onclose = event => { if (event.code === 1008) say(html`<p class="note">沒有進入聊天室的權限</p>`); else setTimeout(chat, 3000); };
+}
+document.addEventListener('submit', event => {
+    if (event.target.id !== 'chat') return;
+    event.preventDefault();
+    const input = $('#text');
+    if (input.value.trim() && socket?.readyState === WebSocket.OPEN) { socket.send(input.value); input.value = ''; }
+});
+open();

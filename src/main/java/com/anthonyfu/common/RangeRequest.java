@@ -27,8 +27,10 @@ public record RangeRequest(long start, long end, long fileSize, boolean isRangeR
 
 		String[] ranges = rangeHeader.substring(6).split("-");
 		long start = Long.parseLong(ranges[0]);
-		long end = (ranges.length > 1 && !ranges[1].isEmpty()) ? Long.parseLong(ranges[1])
-				: Math.min(start + DEFAULT_CHUNK_SIZE - 1, fileSize - 1);
+		if (start >= fileSize) throw new IllegalArgumentException("超出影片長度");
+		// 每次最多回傳一個區塊，瀏覽器會自動接著請求後面的內容
+		long end = Math.min(start + DEFAULT_CHUNK_SIZE - 1, fileSize - 1);
+		if (ranges.length > 1 && !ranges[1].isEmpty()) end = Math.min(end, Long.parseLong(ranges[1]));
 
 		return new RangeRequest(start, end, fileSize, true);
 	}

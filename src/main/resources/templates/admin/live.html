@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('直播監看', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body">
+    <section class="panel" th:attr="data-live-stream=@{/admin/live/stream}">
+        <div th:fragment="rooms" class="rooms">
+            <p class="empty" th:if="${#lists.isEmpty(rooms)}">目前沒有直播</p>
+            <ul th:unless="${#lists.isEmpty(rooms)}">
+                <li th:each="r : ${rooms}">
+                    <span class="live-dot"></span>
+                    <div><b th:text="${r.title()}"></b><small th:text="${r.streamerName() + '，' + #temporals.format(r.startedAt(), 'HH:mm') + ' 開播'}"></small></div>
+                    <span class="viewers" th:text="${r.viewerCount() + ' 人觀看'}"></span>
+                    <button type="button" class="button button-small" th:attr="data-close-room=${r.roomId()}" th:data-confirm="${'要結束「' + r.title() + '」的直播間嗎？觀眾會離開列表。'}">結束</button>
+                </li>
+            </ul>
+        </div>
+    </section>
+    <form id="close-room" method="post" th:action="@{/admin/live/ROOM/close}" hidden></form>
+</div>
+</body>
+</html>

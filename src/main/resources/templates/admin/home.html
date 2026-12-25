@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('總覽', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body">
+    <dl class="figures">
+        <div class="is-main"><dt>課程收入</dt><dd>NT$ <b th:text="${#numbers.formatInteger(summary.revenue(), 1, 'COMMA')}">0</b></dd><dd class="note" th:text="${summary.paidOrders() + ' 筆已付款訂單'}"></dd></div>
+        <div><dt>待確認收款</dt><dd><b th:text="${summary.pendingOrders()}">0</b></dd><dd class="note"><a th:href="@{/admin/orders(status='PENDING')}">前往處理</a></dd></div>
+        <div><dt>會員</dt><dd><b th:text="${#numbers.formatInteger(summary.members(), 1, 'COMMA')}">0</b></dd><dd class="note" th:text="${'近 30 天新增 ' + summary.newMembers()}"></dd></div>
+        <div><dt>訂閱</dt><dd><b th:text="${#numbers.formatInteger(summary.subscriptions(), 1, 'COMMA')}">0</b></dd><dd class="note">會員訂閱專家的總數</dd></div>
+    </dl>
+    <div class="split">
+        <section class="panel">
+            <div class="panel-head"><h2>最近訂單</h2><a th:href="@{/admin/orders}">全部訂單</a></div>
+            <p class="empty" th:if="${#lists.isEmpty(orders)}">還沒有訂單</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(orders)}"><table>
+                <thead><tr><th>課程</th><th>會員</th><th class="num">金額</th><th>狀態</th></tr></thead>
+                <tbody><tr th:each="o : ${orders}">
+                    <td th:text="${o.courseTitle()}"></td><td th:text="${o.displayName() ?: o.username()}"></td>
+                    <td class="num" th:text="${#numbers.formatInteger(o.price(), 1, 'COMMA')}"></td>
+                    <td><span class="tag" th:classappend="${'is-' + #strings.toLowerCase(o.status())}" th:text="${o.status() == 'PAID' ? '已付款' : (o.status() == 'PENDING' ? '待付款' : '已取消')}"></span></td>
+                </tr></tbody>
+            </table></div>
+        </section>
+        <div class="stack">
+            <section class="panel">
+                <div class="panel-head"><h2>正在直播</h2><a th:href="@{/admin/live}">直播監看</a></div>
+                <div th:attr="data-live-stream=@{/admin/live/stream}"><div th:replace="~{admin/live :: rooms}"></div></div>
+            </section>
+            <section class="panel">
+                <div class="panel-head"><h2>專家訂閱排行</h2></div>
+                <p class="empty" th:if="${#lists.isEmpty(ranking)}">還沒有專家，<a th:href="@{/admin/mentors/new}">新增第一位</a></p>
+                <ol class="ranks" th:unless="${#lists.isEmpty(ranking)}" th:with="top=${ranking[0].subscribers()}">
+                    <li th:each="r : ${ranking}">
+                        <a th:href="@{/admin/mentors/{id}(id=${r.id()})}" th:text="${r.name()}"></a>
+                        <meter min="0" th:max="${top == 0 ? 1 : top}" th:value="${r.subscribers()}"></meter>
+                        <span th:text="${r.subscribers() + ' 人'}"></span>
+                    </li>
+                </ol>
+            </section>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('影片', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body">
+    <form class="panel upload" id="upload" th:attr="data-url=@{/video/admin/upload}">
+        <div class="field grow"><label for="file">影片檔案</label><input type="file" id="file" name="file" accept="video/*,.mkv,.flv" required></div>
+        <div class="field grow"><label for="new-title">標題</label><input id="new-title" name="title" maxlength="200" placeholder="留空會使用檔名"></div>
+        <div class="field"><label for="new-category">分類</label><input id="new-category" name="category" maxlength="50" placeholder="未分類"></div>
+        <button type="submit" class="button button-primary">上傳</button>
+        <p class="upload-status" role="status" hidden><progress max="100" value="0"></progress><span></span></p>
+    </form>
+    <section class="panel">
+        <p class="empty" th:if="${#lists.isEmpty(videos)}">還沒有影片</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(videos)}"><table>
+            <thead><tr><th>標題</th><th>分類</th><th>發布日期</th><th class="num">大小</th><th>檔名</th></tr></thead>
+            <tbody><tr th:each="v : ${videos}">
+                <th scope="row"><a th:href="@{/admin/videos/{f}(f=${v.filename})}" th:text="${v.title}"></a></th>
+                <td th:text="${v.category}"></td><td th:text="${v.releaseDate ?: '未設定'}"></td>
+                <td class="num" th:text="${v.sizeBytes == 0 ? '缺檔' : #numbers.formatDecimal(v.sizeBytes / 1048576.0, 1, 1) + ' MB'}"></td>
+                <td class="mono" th:text="${v.filename}"></td>
+            </tr></tbody>
+        </table></div>
+    </section>
+</div>
+</body>
+</html>

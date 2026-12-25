@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('課程', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button button-primary" th:href="@{/admin/courses/new}">新增課程</a></div>
+<div class="page-body"><section class="panel">
+    <p class="empty" th:if="${#lists.isEmpty(courses)}">還沒有課程。請先新增專家，再建立課程。</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(courses)}"><table>
+        <thead><tr><th>課程</th><th>專家</th><th>程度</th><th class="num">單元</th><th class="num">售價</th><th class="num">學員</th><th>前台</th></tr></thead>
+        <tbody><tr th:each="c : ${courses}">
+            <th scope="row"><a th:href="@{/admin/courses/{id}(id=${c.id()})}" th:text="${c.title()}"></a></th>
+            <td th:text="${c.mentorName()}"></td><td th:text="${c.level()}"></td><td class="num" th:text="${c.lessons()}"></td>
+            <td class="num" th:text="${#numbers.formatInteger(c.price(), 1, 'COMMA')}"></td><td class="num" th:text="${c.students()}"></td>
+            <td><span class="tag" th:classappend="${c.isPublished()} ? 'is-paid'" th:text="${c.isPublished() ? '上架' : '下架'}"></span></td>
+        </tr></tbody>
+    </table></div>
+</section></div>
+</body>
+</html>

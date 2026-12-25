@@ -49,6 +49,7 @@ jobs:
           psql -h 127.0.0.1 -p 5432 -U postgres -d stockdb -f "01_DB.sql"
           psql -h 127.0.0.1 -p 5432 -U postgres -d stockdb -f "02_DB.sql"
           psql -h 127.0.0.1 -p 5432 -U postgres -d stockdb -f "Video.sql"
+          psql -h 127.0.0.1 -p 5432 -U postgres -d stockdb -v ON_ERROR_STOP=1 -f "03_DB.sql"
         env:
           PGPASSWORD: "123456"
 

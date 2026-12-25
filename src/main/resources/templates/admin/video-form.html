@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(${video.title}, ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button" th:href="@{/admin/videos}">返回列表</a></div>
+<div class="page-body">
+    <form th:action="@{/admin/videos/{f}(f=${video.filename})}" method="post" class="form">
+        <video class="preview" controls preload="metadata" th:src="@{/video/local/{f}(f=${video.filename})}"></video>
+        <div class="panel fields">
+            <div class="field full"><label for="title">標題</label><input id="title" name="title" th:value="${video.title}" maxlength="200" required></div>
+            <div class="field full"><label for="description">簡介</label><textarea id="description" name="description" rows="4" th:text="${video.description}"></textarea></div>
+            <div class="field"><label for="category">分類</label><input id="category" name="category" th:value="${video.category}" maxlength="50"></div>
+            <div class="field"><label for="releaseDate">發布日期</label><input id="releaseDate" type="date" name="releaseDate" th:value="${video.releaseDate}"></div>
+            <div class="field full"><label for="tags">標籤</label><input id="tags" name="tags" th:value="${#strings.listJoin(video.tags, '、')}"><p class="hint">用「、」分隔</p></div>
+        </div>
+        <div class="form-actions"><button type="submit" class="button button-primary">儲存</button>
+            <button type="submit" class="button button-danger push" th:formaction="@{/admin/videos/{f}/delete(f=${video.filename})}" formnovalidate th:data-confirm="${'要刪除「' + video.title + '」嗎？影片檔案也會刪除，使用它的課程單元會變成沒有影片。'}">刪除</button></div>
+    </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('會員', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body"><section class="panel">
+    <form method="get" class="search" role="search"><label class="sr" for="q">搜尋會員</label><input id="q" type="search" name="q" th:value="${q}" placeholder="帳號、名稱或 Email"><button type="submit" class="button">搜尋</button></form>
+    <p class="empty" th:if="${#lists.isEmpty(members)}">沒有符合的會員</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(members)}"><table>
+        <thead><tr><th>帳號</th><th>Email</th><th>註冊</th><th>最近登入</th><th>角色與狀態</th></tr></thead>
+        <tbody><tr th:each="u : ${members}">
+            <th scope="row"><span th:text="${u.username}"></span><small th:text="${u.displayName}"></small></th>
+            <td th:text="${u.email}"></td><td th:text="${#temporals.format(u.createdAt, 'yyyy/MM/dd')}"></td>
+            <td th:text="${u.lastLogin == null ? '尚未登入' : #temporals.format(u.lastLogin, 'yyyy/MM/dd HH:mm')}"></td>
+            <td><form method="post" class="row-actions" th:action="@{/admin/members/{id}(id=${u.id})}" th:if="${u.id != me.id()}">
+                <select name="role" th:aria-label="${u.username + ' 的角色'}"><option value="MEMBER" th:selected="${u.role == 'MEMBER'}">會員</option><option value="MENTOR" th:selected="${u.role == 'MENTOR'}">專家</option><option value="ADMIN" th:selected="${u.role == 'ADMIN'}">管理員</option></select>
+                <label class="inline"><input type="checkbox" name="active" value="true" th:checked="${u.isActive}">啟用</label>
+                <button type="submit" class="button button-small">更新</button></form><span th:if="${u.id == me.id()}" class="note">目前登入的帳號</span></td>
+        </tr></tbody>
+    </table></div>
+</section></div>
+</body>
+</html>

@@ -2,6 +2,10 @@ spring:
   application:
     name: stock-observation
 
+  # H2 console 會帶入 Servlet，明確指定才不會在測試時被判斷成傳統網站
+  main:
+    web-application-type: reactive
+
   # R2DBC PostgreSQL
   r2dbc:
     url: r2dbc:postgresql://localhost:5432/stockdb
@@ -36,3 +40,8 @@ app:
   video:
     # 統一與內建範例影片放同一個資料夾，上傳的影片會直接寫進 src/main/resources/videos
     upload-dir: src/main/resources/videos
+
+  # 第一次啟動時建立的後台管理員；已經有管理員時不會使用。密碼只從環境變數提供，至少 12 碼
+  admin:
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
