@@ -28,6 +28,7 @@
 
 | | 功能 | 說明 |
 |:---:|---|---|
+| 🖥️ | **看盤工作台** | 大盤與漲跌家數、自選與排行、K 線與均線、同產業比較、產業熱力圖，換股不換頁 |
 | 📊 | **股票資料** | 台股（TWSE / TPEx）與美股（Finnhub）即時報價、歷史股價、漲跌幅排行、熱門標的 |
 | 🕯️ | **K 線圖** | TradingView Lightweight Charts 蠟燭圖、成交量與走勢圖，台股、美股共用同一套 `StockCandleProvider` 介面 |
 | 👤 | **專家與訂閱** | 介紹影片、資歷與專長；訂閱後才能觀看該專家的直播與聊天室 |
@@ -115,7 +116,7 @@ sequenceDiagram
 | `/mentors`、`/mentors/{id}`、`/mentors/{id}/subscription` | 專家列表、介紹、訂閱（POST）與取消（DELETE） |
 | `/courses`、`/courses/{id}`、`/courses/{id}/order` | 課程列表、內容、下單（POST） |
 | `/me` | 我的訂閱與訂單 |
-| `/market/stocks`、`/market/candles/{symbol}` | 看盤列表與日 K（有快取） |
+| `/market/overview`、`/market/stocks`、`/market/candles/{symbol}` | 市場概況與產業、看盤列表、日 K（有快取） |
 
 寫入動作要在 `X-XSRF-TOKEN` 標頭帶上 `XSRF-TOKEN` Cookie 的值；股票、報價、概念股與匯入的寫入限管理員。
 
@@ -183,9 +184,8 @@ sequenceDiagram
 | 首頁 | http://localhost:8080/api/index.html |
 | 股票 | http://localhost:8080/api/stock/index.html |
 | 直播大廳 | http://localhost:8080/api/live/index.html |
-| 開台（瀏覽器直播） | http://localhost:8080/api/live/broadcast.html |
+| 開直播（後台） | http://localhost:8080/api/admin/broadcast |
 | 觀看直播 | http://localhost:8080/api/live/watch.html?room=room001 |
-| 影片 | http://localhost:8080/api/video/video.html |
 | 專家 | http://localhost:8080/api/mentor/index.html |
 | 課程 | http://localhost:8080/api/course/index.html |
 | 管理後台 | http://localhost:8080/api/admin |
@@ -202,7 +202,7 @@ sequenceDiagram
 
 2. **推流**（擇一）
 
-   - **瀏覽器直播**：到後台把會員角色改為「專家」並連結專家資料，登入後開啟 `broadcast.html`，選擇分享螢幕或鏡頭（可加麥克風）即可開台
+   - **瀏覽器直播**：到後台把會員角色改為「專家」並連結專家資料，登入後台的「開直播」，選擇分享螢幕或鏡頭（可加麥克風）即可開台
    - **FFmpeg 循環推送影片**：
 
    ```bash
@@ -245,7 +245,7 @@ src/main/java/com/anthonyfu/
 ├── exception/      # GlobalExceptionHandler
 └── common/         # RangeRequest、MediaTypeResolver
 src/main/resources/
-├── static/         # 前台頁面：stock、mentor、live、course、video、account
+├── static/         # 前台頁面：stock、mentor、live、course、account
 ├── templates/      # 管理後台（Thymeleaf）
 ├── videos/         # 範例影片
 ├── application.yml

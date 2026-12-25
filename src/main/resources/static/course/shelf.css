@@ -1,0 +1,5 @@
+.shelf { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 28px; } .shelf select { width: 150px; } .shelf input { width: 300px; margin-left: auto; }
+.group + .group { padding-top: 34px; } .group h2 { margin-bottom: 18px; }
+.videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 24px 20px; } .video { text-decoration: none; display: grid; gap: 4px; align-content: start; } .video video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; } .video:hover video { border-color: var(--gold); } .video b { font-weight: 600; }
+.watch { padding-block: 26px; } .watch > video { width: 100%; max-height: 72vh; background: #000; border-radius: 10px; border: 1px solid var(--line-gold); margin-top: 16px; } .watch h1 { font-size: 30px; margin: 20px 0 8px; } .watch .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@media (max-width: 760px) { .shelf input { width: 100%; margin: 0; } }

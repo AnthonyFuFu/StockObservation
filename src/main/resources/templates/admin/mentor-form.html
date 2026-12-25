@@ -15,7 +15,7 @@
         </div>
         <div class="panel fields">
             <div class="field"><label for="introVideo">介紹影片</label><select th:field="*{introVideo}"><option value="">沒有影片</option><option th:each="v : ${videos}" th:value="${v.filename}" th:text="${v.title}"></option></select><p class="hint">先到<a th:href="@{/admin/videos}">影片</a>上傳</p></div>
-            <div class="field"><label for="userId">直播帳號</label><select th:field="*{userId}"><option value="">不連結</option><option th:each="u : ${accounts}" th:value="${u.id}" th:text="${u.username}"></option></select><p class="hint">列出角色為「專家」的<a th:href="@{/admin/members}">會員</a>，連結後可以開直播</p><p class="error" th:errors="*{userId}"></p></div>
+            <div class="field"><label for="userId">直播帳號</label><select th:field="*{userId}"><option value="">不連結</option><option th:each="u : ${accounts}" th:value="${u.id}" th:text="${u.username}"></option></select><p class="hint">列出管理員，以及角色為「專家」的<a th:href="@{/admin/members}">會員</a>，連結後可以開直播</p><p class="error" th:errors="*{userId}"></p></div>
             <div class="field"><label for="sortOrder">顯示順序</label><input type="number" th:field="*{sortOrder}" required><p class="hint">數字小的排前面</p><p class="error" th:errors="*{sortOrder}"></p></div>
             <div class="field check"><label><input type="checkbox" th:field="*{published}">在前台顯示</label></div>
         </div>

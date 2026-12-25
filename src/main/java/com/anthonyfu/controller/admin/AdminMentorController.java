@@ -1,5 +1,7 @@
 package com.anthonyfu.controller.admin;
 
+import java.util.List;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -124,7 +126,7 @@ public class AdminMentorController {
 
     private String edit(Form form, Model model) {
         model.addAttribute("form", form);
-        model.addAttribute("accounts", userRepository.findByRoleOrderByUsername("MENTOR"));
+        model.addAttribute("accounts", userRepository.findByRoleInOrderByUsername(List.of("MENTOR", "ADMIN")));
         model.addAttribute("videos", videoRepository.findAllByOrderByCategoryAscTitleAsc());
         return "admin/mentor-form";
     }

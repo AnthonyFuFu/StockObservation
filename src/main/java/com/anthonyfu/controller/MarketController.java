@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.anthonyfu.model.CandlePoint;
+import com.anthonyfu.model.MarketOverview;
 import com.anthonyfu.model.MarketStock;
 import com.anthonyfu.service.MarketService;
 
@@ -28,8 +29,15 @@ public class MarketController {
     @GetMapping("/stocks")
     public Mono<List<MarketStock>> stocks(@RequestParam(defaultValue = "volume") String sort,
             @RequestParam(required = false) String keyword, @RequestParam(required = false) String category,
+            @RequestParam(required = false) String sector,
             @RequestParam(required = false) Set<String> symbols, @RequestParam(defaultValue = "50") int limit) {
-        return marketService.stocks(sort, keyword, category, symbols, Math.clamp(limit, 1, 200));
+        return marketService.stocks(sort, keyword, category, sector, symbols, Math.clamp(limit, 1, 200));
+    }
+
+    // GET /api/market/overview
+    @GetMapping("/overview")
+    public Mono<MarketOverview> overview() {
+        return marketService.overview();
     }
 
     // GET /api/market/candles/2330?months=3

@@ -72,7 +72,9 @@ public class SecurityConfig {
                 .authorizeExchange(auth -> auth
                         // 後台
                         .pathMatchers("/admin/login", "/admin/assets/**").permitAll()
-                        .pathMatchers("/admin", "/admin/**", "/video/admin/**", "/video/remote").hasRole("ADMIN")
+                        // 專家可以登入後台，但只能開直播與修改自己的密碼
+                        .pathMatchers("/admin", "/admin/broadcast", "/admin/password", "/admin/logout").hasAnyRole("MENTOR", "ADMIN")
+                        .pathMatchers("/admin/**", "/video/admin/**", "/video/remote").hasRole("ADMIN")
                         // 直播：開台限專家；畫面與聊天室要登入，是否已訂閱由 AccessService 檢查
                         .pathMatchers(POST, "/rooms").hasAnyRole("MENTOR", "ADMIN")
                         .pathMatchers(DELETE, "/rooms/*").hasAnyRole("MENTOR", "ADMIN")

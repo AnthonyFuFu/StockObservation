@@ -67,7 +67,7 @@ export const courseCard = c => html`<a class="course" href="${API}/course/detail
 export const failed = (target, error) => render(target, html`<p class="empty">${error.message}</p>`);
 
 // ── 頁首、頁尾 ──
-const LINKS = [['stock', '看盤', '/stock/index.html'], ['mentor', '專家', '/mentor/index.html'], ['live', '直播', '/live/index.html'], ['course', '課程', '/course/index.html'], ['video', '影片', '/video/video.html']];
+const LINKS = [['stock', '看盤', '/stock/index.html'], ['mentor', '專家', '/mentor/index.html'], ['live', '直播', '/live/index.html'], ['course', '課程', '/course/index.html']];
 const here = location.pathname.replace(API, '').split('/')[1];
 render('.site-head', html`<div class="wrap"><a class="brand" href="${API}/index.html"><img src="${API}/common/icon.svg" alt="" width="34" height="34"><span>Stock Observation</span></a>
     <nav id="site-nav" aria-label="主要功能">${LINKS.map(([key, name, url]) => html`<a href="${API}${url}" ${here === key ? html`aria-current="page"` : ''}>${name}</a>`)}</nav>
@@ -75,7 +75,6 @@ render('.site-head', html`<div class="wrap"><a class="brand" href="${API}/index.
 $('.menu').addEventListener('click', event => event.currentTarget.setAttribute('aria-expanded', $('#site-nav').classList.toggle('is-open')));
 render('.site-foot', html`<div class="wrap"><p>行情來源：臺灣證券交易所、證券櫃檯買賣中心（每日收盤後更新），美股為 Finnhub。</p><p>本站內容僅供學習，不構成投資建議；投資前請自行評估風險。</p></div>`);
 me.then(user => {
-    if (['MENTOR', 'ADMIN'].includes(user.role)) $('#site-nav').insertAdjacentHTML('beforeend', `<a href="${API}/live/broadcast.html">開直播</a>`);
     render('.member', user.username
         ? html`<a class="button button-small" href="${API}/account/index.html">${user.displayName}</a>`
         : here === 'account' ? '' : html`<a class="button button-small" href="${loginUrl()}">登入</a>`);

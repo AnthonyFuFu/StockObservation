@@ -23,6 +23,10 @@ public record LoginUser(Long id, String username, String password, String displa
         return "ADMIN".equals(role);
     }
 
+    public boolean isMentor() {
+        return "MENTOR".equals(role);
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + role));

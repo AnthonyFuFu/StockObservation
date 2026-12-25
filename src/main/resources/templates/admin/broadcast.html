@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('開直播', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"><a class="button" id="watch" target="_blank" hidden>觀眾畫面</a></div>
+<div class="page-body">
+    <p class="notice is-error" th:if="${mentor == null}">這個帳號還沒有連結專家，會員看不到你的直播。<th:block th:if="${me.isAdmin()}">請到<a th:href="@{/admin/mentors}">專家</a>，在「直播帳號」選擇你的帳號。</th:block><th:block th:unless="${me.isAdmin()}">請聯絡管理員。</th:block></p>
+    <div class="studio" th:attr="data-api=@{/}">
+        <div class="stage"><video id="preview" muted autoplay playsinline></video><p class="stage-bar"><span class="live-dot" hidden></span><span id="status" role="status">尚未開播</span><span id="clock"></span><span id="viewers"></span></p></div>
+        <form id="broadcast" class="panel stack">
+            <p class="note" th:if="${mentor != null}">以「<b th:text="${mentor.name}"></b>」的身分開播，訂閱的會員就能觀看。</p>
+            <div class="field"><label for="title">直播標題</label><input id="title" name="title" maxlength="100" required placeholder="例如：盤後重點整理"></div>
+            <fieldset><legend>畫面</legend><label><input type="radio" name="source" value="screen" checked>分享螢幕</label><label><input type="radio" name="source" value="camera">鏡頭</label></fieldset>
+            <fieldset><legend>聲音</legend><label><input type="checkbox" name="mic" checked>使用麥克風</label></fieldset>
+            <button type="submit" class="button button-primary" id="start">開始直播</button>
+            <button type="button" class="button button-danger" id="stop" hidden>結束直播</button>
+        </form>
+        <section class="panel chat"><h2>聊天室</h2><div class="messages" role="log"><p class="note">開播後，觀眾的訊息會出現在這裡。</p></div>
+            <form id="chat"><label class="sr" for="text">訊息</label><input id="text" maxlength="300" autocomplete="off" placeholder="回覆觀眾" disabled required><button type="submit" class="button" disabled>送出</button></form></section>
+    </div>
+    <script th:src="@{/common/mediamtx-publisher.js}"></script>
+    <script type="module" th:src="@{/admin/assets/broadcast.js}"></script>
+</div>
+</body>
+</html>

@@ -13,7 +13,7 @@ api('/market/candles/TAIEX?months=2').then(async points => {
 
 const LISTS = [['volume', '成交量最大'], ['up', '漲幅最大'], ['down', '跌幅最大']];
 Promise.all(LISTS.map(([sort]) => api(`/market/stocks?sort=${sort}&limit=5`))).then(lists => render('#movers', lists.map((list, i) => html`
-    <div><h3>${LISTS[i][1]}</h3><ul>${list.map(s => html`<li><a class="num" href="${API}/stock/stock.html?symbol=${s.symbol}"><span class="name">${s.name}</span><span>${number(s.close)}</span><span class="${tone(s.changePercent)}">${signed(s.changePercent, '%')}</span></a></li>`)}</ul></div>`)))
+    <div><h3>${LISTS[i][1]}</h3><ul>${list.map(s => html`<li><a class="num" href="${API}/stock/index.html?symbol=${s.symbol}"><span class="name">${s.name}</span><span>${number(s.close)}</span><span class="${tone(s.changePercent)}">${signed(s.changePercent, '%')}</span></a></li>`)}</ul></div>`)))
     .catch(e => failed('#movers', e));
 
 api('/mentors').then(list => render('#mentors', list.length ? html`<div class="mentors">${list.slice(0, 3).map(mentorCard)}</div>` : html`<p class="empty">專家資料準備中</p>`)).catch(e => failed('#mentors', e));

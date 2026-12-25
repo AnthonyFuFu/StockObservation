@@ -9,19 +9,41 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="/api/common/site.css">
-    <link rel=stylesheet href=stock.css>
+    <link rel="stylesheet" href="stock.css">
     <script type="module" src="index.js"></script>
 </head>
 <body>
 <header class="site-head"></header>
-<main class="wrap">
-    <div class="page-head"><h1>看盤</h1><p id="updated">上市與上櫃股票的收盤行情。點選股票可以查看 K 線與詳情。</p></div>
-    <div class="tools">
-        <form id="search" role="search"><label class="sr" for="keyword">搜尋股票</label><input id="keyword" type="search" placeholder="代號或名稱，例如 2330" autocomplete="off"></form>
-        <label class="sr" for="category">概念股</label><select id="category"><option value="">全部概念股</option></select>
-        <div class="segments" role="group" aria-label="排序"><button type="button" data-sort="volume" aria-pressed="true">成交量</button><button type="button" data-sort="up" aria-pressed="false">漲幅</button><button type="button" data-sort="down" aria-pressed="false">跌幅</button><button type="button" data-sort="favorites" aria-pressed="false">自選</button></div>
+<main class="desk">
+    <h1 class="sr">看盤</h1>
+    <section class="strip" aria-label="市場概況">
+        <button type="button" class="index" data-symbol="TAIEX"><span>加權指數</span><b class="num" id="taiex">–</b><i class="num" id="taiex-change"></i></button>
+        <div class="breadth" id="breadth"></div>
+        <div class="us" id="us"></div>
+    </section>
+    <div class="board">
+        <section class="picker" aria-label="選股">
+            <form role="search" id="search"><label class="sr" for="keyword">搜尋股票</label><input id="keyword" type="search" placeholder="搜尋代號或名稱" autocomplete="off"></form>
+            <div class="tabs" role="group" aria-label="清單"><button type="button" data-tab="favorites">自選</button><button type="button" data-tab="volume">熱門</button><button type="button" data-tab="up">漲幅</button><button type="button" data-tab="down">跌幅</button></div>
+            <div class="filter"><label class="sr" for="filter">篩選</label><select id="filter"><option value="">全部股票</option></select></div>
+            <div class="rows" id="rows"></div>
+        </section>
+        <section class="quote" aria-label="個股">
+            <button type="button" class="back">← 返回清單</button>
+            <div class="quote-head"><div><h2 id="name">載入中</h2><p class="soft" id="note"></p></div><p class="last num"><b id="last">–</b><span id="change"></span></p></div>
+            <div class="chart-tools"><div class="segments" role="group" aria-label="期間"><button type="button" data-months="1" aria-pressed="false">1 個月</button><button type="button" data-months="3" aria-pressed="true">3 個月</button><button type="button" data-months="6" aria-pressed="false">6 個月</button></div>
+                <div class="segments" role="group" aria-label="圖表"><button type="button" data-type="candle" aria-pressed="true">K 線</button><button type="button" data-type="area" aria-pressed="false">走勢</button></div></div>
+            <p class="legend num" id="legend"></p>
+            <div class="chart" id="chart"></div>
+            <div class="numbers">
+                <div><h3>當日</h3><div class="range" id="range"></div><dl class="facts num" id="facts"></dl></div>
+                <div><h3>這段期間</h3><dl class="facts num" id="period"></dl></div>
+                <div id="peers"></div>
+            </div>
+            <div class="concepts" id="concepts"></div>
+        </section>
     </div>
-    <div id="list"></div>
+    <section class="heat"><div class="section-head"><h2>產業熱度</h2><p class="soft">面積是成交值，顏色是漲跌幅。點選產業查看個股。</p></div><div class="map" id="map"></div></section>
 </main>
 <footer class="site-foot"></footer>
 </body>

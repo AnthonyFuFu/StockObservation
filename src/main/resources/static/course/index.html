@@ -9,11 +9,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="/api/common/site.css">
+    <link rel="stylesheet" href="shelf.css">
     <script type="module" src="index.js"></script>
 </head>
 <body>
 <header class="site-head"></header>
-<main class="wrap"><div class="page-head"><h1>課程</h1><p>由專家錄製的系統課程，購買後可以重複觀看。標示「試看」的單元不用購買就能看。</p></div><div class="segments" role="group" aria-label="程度" id="levels" hidden></div><div id="list" class="section"></div></main>
+<main class="wrap"><div class="page-head"><h1>課程</h1><p>系統課程購買後可以重複觀看；免費影片不用登入就能看。</p></div>
+    <div class="shelf"><div class="segments" role="group" aria-label="類型"><button type="button" data-kind="courses">系統課程</button><button type="button" data-kind="videos">免費影片</button></div>
+        <label class="sr" for="level">程度</label><select id="level"><option value="">全部程度</option><option>入門</option><option>進階</option><option>專業</option></select>
+        <label class="sr" for="keyword">搜尋</label><input id="keyword" type="search" placeholder="搜尋名稱、內容或專家"></div>
+    <div id="list"></div></main>
 <footer class="site-foot"></footer>
 </body>
 </html>

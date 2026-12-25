@@ -20,16 +20,20 @@
 <aside class="side" id="menu">
     <a class="brand" th:href="@{/admin}"><img th:src="@{/common/icon.svg}" alt="" width="32" height="32"><span>Stock Observation<small>管理後台</small></span></a>
     <nav aria-label="後台功能">
-        <a th:href="@{/admin}" th:aria-current="${section == 'home'} ? 'page'">總覽</a>
+        <a th:if="${me.isAdmin()}" th:href="@{/admin}" th:aria-current="${section == 'home'} ? 'page'">總覽</a>
+        <p>直播</p>
+        <a th:href="@{/admin/broadcast}" th:aria-current="${section == 'broadcast'} ? 'page'">開直播</a>
+        <th:block th:if="${me.isAdmin()}">
+        <a th:href="@{/admin/live}" th:aria-current="${section == 'live'} ? 'page'">直播監看</a>
         <p>營運</p>
         <a th:href="@{/admin/orders}" th:aria-current="${section == 'orders'} ? 'page'">訂單</a>
         <a th:href="@{/admin/members}" th:aria-current="${section == 'members'} ? 'page'">會員</a>
-        <a th:href="@{/admin/live}" th:aria-current="${section == 'live'} ? 'page'">直播監看</a>
         <p>內容</p>
         <a th:href="@{/admin/mentors}" th:aria-current="${section == 'mentors'} ? 'page'">專家</a>
         <a th:href="@{/admin/courses}" th:aria-current="${section == 'courses'} ? 'page'">課程</a>
         <a th:href="@{/admin/videos}" th:aria-current="${section == 'videos'} ? 'page'">影片</a>
         <a th:href="@{/admin/stocks}" th:aria-current="${section == 'stocks'} ? 'page'">股票資料</a>
+        </th:block>
     </nav>
     <div class="account">
         <a th:href="@{/admin/password}" th:text="${me.displayName()}" title="修改密碼">管理員</a>

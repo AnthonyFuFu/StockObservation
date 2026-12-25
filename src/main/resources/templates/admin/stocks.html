@@ -7,7 +7,7 @@
     <p class="empty" th:if="${#lists.isEmpty(stocks)}">沒有符合的股票</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(stocks)}"><table>
         <thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>產業</th><th>掛牌日期</th></tr></thead>
-        <tbody><tr th:each="s : ${stocks}"><th scope="row"><a th:href="@{/stock/stock.html(symbol=${s.symbol})}" th:text="${s.symbol}"></a></th><td th:text="${s.name}"></td><td th:text="${s.marketType == 'TPEx' ? '上櫃' : '上市'}"></td><td th:text="${s.sector}"></td><td th:text="${s.listedDate}"></td></tr></tbody>
+        <tbody><tr th:each="s : ${stocks}"><th scope="row"><a th:href="@{/stock/index.html(symbol=${s.symbol})}" th:text="${s.symbol}"></a></th><td th:text="${s.name}"></td><td th:text="${s.marketType == 'TPEx' ? '上櫃' : '上市'}"></td><td th:text="${s.sector}"></td><td th:text="${s.listedDate}"></td></tr></tbody>
     </table></div>
 </section></div>
 </body>

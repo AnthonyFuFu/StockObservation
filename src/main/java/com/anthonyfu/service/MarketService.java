@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.anthonyfu.model.CandlePoint;
+import com.anthonyfu.model.MarketOverview;
 import com.anthonyfu.model.MarketStock;
 import com.anthonyfu.model.entity.Stock;
 import com.anthonyfu.repository.StockConceptRelationRepository;
@@ -60,8 +61,28 @@ public class MarketService {
         this.market = cached(loadMarket(), Duration.ofMinutes(10));
     }
 
+    /** 市場概況：漲跌家數、成交值與各產業表現 */
+    public Mono<MarketOverview> overview() {
+        return market.filter(list -> !list.isEmpty()).map(list -> {
+            List<MarketStock> stocks = list.stream().filter(s -> !"ETF".equals(s.sector())).toList();
+            List<MarketOverview.Sector> sectors = stocks.stream().filter(s -> s.sector() != null && !s.sector().isBlank())
+                    .collect(Collectors.groupingBy(MarketStock::sector)).entrySet().stream()
+                    .map(e -> sector(e.getKey(), e.getValue())).filter(s -> s.value() > 0)
+                    .sorted(Comparator.comparingDouble(MarketOverview.Sector::value).reversed()).toList();
+            return new MarketOverview(list.getFirst().date(),
+                    stocks.stream().filter(s -> s.change() > 0).count(), stocks.stream().filter(s -> s.change() < 0).count(),
+                    stocks.stream().filter(s -> s.change() == 0).count(), list.stream().mapToDouble(MarketStock::value).sum(), sectors);
+        });
+    }
+
+    private static MarketOverview.Sector sector(String name, List<MarketStock> stocks) {
+        double value = stocks.stream().mapToDouble(MarketStock::value).sum();
+        double weighted = stocks.stream().mapToDouble(s -> s.changePercent() * s.value()).sum();
+        return new MarketOverview.Sector(name, stocks.size(), value == 0 ? 0 : weighted / value, value);
+    }
+
     /** sort：volume 成交量、up 漲幅、down 跌幅；沒有條件的項目傳 null */
-    public Mono<List<MarketStock>> stocks(String sort, String keyword, String category, Set<String> symbols, int limit) {
+    public Mono<List<MarketStock>> stocks(String sort, String keyword, String category, String sector, Set<String> symbols, int limit) {
         Mono<Set<String>> inCategory = category == null || category.isBlank() ? Mono.just(Set.of())
                 : relationRepository.findStocksByCategoryCode(category.toUpperCase()).map(Stock::getSymbol).collect(Collectors.toSet());
         String text = keyword == null ? "" : keyword.trim().toUpperCase();
@@ -72,6 +93,7 @@ public class MarketService {
         };
         return Mono.zip(market, inCategory).map(t -> t.getT1().stream()
                 .filter(s -> category == null || category.isBlank() || t.getT2().contains(s.symbol()))
+                .filter(s -> sector == null || sector.isBlank() || sector.equals(s.sector()))
                 .filter(s -> symbols == null || symbols.isEmpty() || symbols.contains(s.symbol()))
                 .filter(s -> text.isEmpty() || s.symbol().startsWith(text) || s.name().toUpperCase().contains(text))
                 .sorted(order).limit(limit).toList());

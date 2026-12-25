@@ -23,6 +23,7 @@ import org.thymeleaf.spring6.ISpringWebFluxTemplateEngine;
 
 import com.anthonyfu.handler.ChatWebSocketHandler;
 import com.anthonyfu.model.LiveRoom;
+import com.anthonyfu.repository.MentorRepository;
 import com.anthonyfu.repository.UserRepository;
 import com.anthonyfu.security.LoginUser;
 import com.anthonyfu.security.ReloadingSecurityContextRepository;
@@ -34,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/** 後台登入、總覽、直播監看與修改自己的密碼 */
+/** 後台登入、總覽、開直播、直播監看與修改自己的密碼 */
 @Controller
 @RequiredArgsConstructor
 @RequestMapping("/admin")
@@ -45,6 +46,7 @@ public class AdminHomeController {
     private final LiveRoomService liveRoomService;
     private final ChatWebSocketHandler chatHandler;
     private final UserRepository userRepository;
+    private final MentorRepository mentorRepository;
     private final PasswordEncoder passwordEncoder;
     private final ReloadingSecurityContextRepository contexts;
     private final ISpringWebFluxTemplateEngine templates;
@@ -52,17 +54,25 @@ public class AdminHomeController {
     /** 登入表單的送出由 Spring Security 處理 */
     @GetMapping("/login")
     public String login(@AuthenticationPrincipal LoginUser user) {
-        return user != null && user.isAdmin() ? "redirect:/admin" : "admin/login";
+        return user != null && (user.isAdmin() || user.isMentor()) ? "redirect:/admin" : "admin/login";
     }
 
     @GetMapping
-    public String home(Model model) {
+    public String home(@AuthenticationPrincipal LoginUser user, Model model) {
+        if (!user.isAdmin()) return "redirect:/admin/broadcast"; // 專家只使用開直播
         // Mono、Flux 可以直接放進 Model，畫面產生前會自動取得結果
         model.addAttribute("summary", reportService.summary());
         model.addAttribute("ranking", reportService.mentorRanking(5));
         model.addAttribute("orders", membershipService.orders("", 6));
         model.addAttribute("rooms", rooms());
         return "admin/home";
+    }
+
+    /** 開直播，專家與管理員都能使用 */
+    @GetMapping("/broadcast")
+    public String broadcast(@AuthenticationPrincipal LoginUser user, Model model) {
+        model.addAttribute("mentor", mentorRepository.findByUserId(user.id()));
+        return "admin/broadcast";
     }
 
     @GetMapping("/live")
