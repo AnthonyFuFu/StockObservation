@@ -217,12 +217,27 @@ psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
 http://localhost:8080/api/video/local/sample.mp4
 ```
 
+## 🧪 測試與覆蓋率
+
+使用 JUnit 5、Mockito、AssertJ、WebTestClient 與 StepVerifier。大部分測試不需要資料庫；`MembershipServiceTest`、`SecurityConfigTest` 與 `StockObservationApplicationTests` 需要已載入 `stockdb.sql` 的 PostgreSQL，測試資料會在結束後清除。
+
+```bash
+./mvnw verify
+```
+
+| 看覆蓋率的地方 | 說明 |
+|------|------|
+| `target/site/jacoco/index.html` | 在本機執行後用瀏覽器開啟，可以點進每個類別看哪幾行沒有測到 |
+| GitHub → Actions → 該次執行 → Summary | 每次 push 自動列出，完整報告可在頁面下方的 `coverage-report` 下載 |
+
+核心類別清單與 70% 門檻設定在 `pom.xml` 的 `jacoco-maven-plugin`。
+
 ## 🔄 CI / CD
 
 push 時 [GitHub Actions](.github/workflows/ci.yml) 會：
 
 1. 啟動 PostgreSQL 16 服務容器並載入資料表
-2. `./mvnw test` 執行測試
+2. `./mvnw verify` 執行測試並計算覆蓋率，核心 API 低於 70% 時建置失敗
 3. `./mvnw package` 打包
 4. 建置 Docker 映像（`eclipse-temurin:21-jre-alpine`）並推送到 **GitHub Container Registry**
 

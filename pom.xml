@@ -120,30 +120,30 @@
 <!--			<groupId>org.springframework.boot</groupId>-->
 <!--			<artifactId>spring-boot-starter-websocket</artifactId>-->
 <!--		</dependency>-->
-		<!-- Test dependencies -->
-<!--		<dependency>-->
-<!--			<groupId>org.springframework.boot</groupId>-->
-<!--			<artifactId>spring-boot-starter-test</artifactId>-->
-<!--			<scope>test</scope>-->
-<!--		</dependency>-->
-<!--		<dependency>-->
-<!--			<groupId>io.projectreactor</groupId>-->
-<!--			<artifactId>reactor-test</artifactId>-->
-<!--			<scope>test</scope>-->
-<!--		</dependency>-->
-<!--		<dependency>-->
-<!--			<groupId>org.springframework.boot</groupId>-->
-<!--			<artifactId>spring-boot-starter-data-r2dbc-test</artifactId>-->
-<!--			<scope>test</scope>-->
-<!--		</dependency>-->
-<!--		<dependency>-->
-<!--			<groupId>org.springframework.boot</groupId>-->
-<!--			<artifactId>spring-boot-starter-webflux-test</artifactId>-->
-<!--			<scope>test</scope>-->
-<!--		</dependency>-->
+		<!-- 測試：JUnit 5、Mockito、AssertJ，以及 WebFlux、R2DBC、Security 的測試工具 -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-websocket-test</artifactId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webflux-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-r2dbc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.projectreactor</groupId>
+			<artifactId>reactor-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
@@ -161,6 +161,84 @@
 						</exclude>
 					</excludes>
 				</configuration>
+			</plugin>
+			<!-- 測試覆蓋率：mvn verify 後開啟 target/site/jacoco/index.html -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.13</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<!-- 核心 API 的行覆蓋率低於 70% 時建置失敗；新增核心類別時加到這裡 -->
+					<execution>
+						<id>check</id>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>CLASS</element>
+									<includes>
+										<include>com.anthonyfu.controller.AuthController</include>
+										<include>com.anthonyfu.controller.MeController</include>
+										<include>com.anthonyfu.controller.CourseController</include>
+										<include>com.anthonyfu.controller.MentorController</include>
+										<include>com.anthonyfu.controller.MarketController</include>
+										<include>com.anthonyfu.controller.StockController</include>
+										<include>com.anthonyfu.controller.StockPriceController</include>
+										<include>com.anthonyfu.controller.StockQuoteController</include>
+										<include>com.anthonyfu.controller.VideoController</include>
+										<include>com.anthonyfu.controller.VideoStreamController</include>
+										<include>com.anthonyfu.controller.LiveRoomController</include>
+										<include>com.anthonyfu.controller.LiveStreamController</include>
+										<include>com.anthonyfu.service.AccessService</include>
+										<include>com.anthonyfu.service.CatalogService</include>
+										<include>com.anthonyfu.service.MembershipService</include>
+										<include>com.anthonyfu.service.MarketService</include>
+										<include>com.anthonyfu.service.TwseService</include>
+										<include>com.anthonyfu.service.StockService</include>
+										<include>com.anthonyfu.service.StockPriceService</include>
+										<include>com.anthonyfu.service.StockQuoteService</include>
+										<include>com.anthonyfu.service.VideoService</include>
+										<include>com.anthonyfu.service.VideoStorageService</include>
+										<include>com.anthonyfu.service.VideoStreamService</include>
+										<include>com.anthonyfu.service.LiveRoomService</include>
+										<include>com.anthonyfu.service.LiveStreamService</include>
+										<include>com.anthonyfu.service.AbstractReactiveCrudService</include>
+										<include>com.anthonyfu.security.AdminAccountInitializer</include>
+										<include>com.anthonyfu.security.LoginRateLimitFilter</include>
+										<include>com.anthonyfu.security.LoginUser</include>
+										<include>com.anthonyfu.security.ReloadingSecurityContextRepository</include>
+										<include>com.anthonyfu.config.SecurityConfig</include>
+										<include>com.anthonyfu.exception.GlobalExceptionHandler</include>
+										<include>com.anthonyfu.common.RangeRequest</include>
+										<include>com.anthonyfu.common.MediaTypeResolver</include>
+									</includes>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.70</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

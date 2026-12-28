@@ -50,7 +50,35 @@ jobs:
           PGPASSWORD: "123456"
 
       - name: Run tests
-        run: ./mvnw -B test
+        run: ./mvnw -B verify
+
+      # 執行結果頁（Actions → 該次執行 → Summary）會列出覆蓋率，完整報告可在同一頁下方下載
+      - name: Coverage summary
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          [[ -f "$csv" ]] || exit 0
+          # 核心類別清單直接取自 pom.xml 的 JaCoCo 規則，不必維護兩份
+          core=$(sed -n 's/.*<include>\(.*\)<\/include>.*/\1/p' pom.xml)
+          {
+            echo "## 測試覆蓋率"
+            awk -F, 'NR>1 { bm+=$6; bc+=$7; lm+=$8; lc+=$9 } END {
+              printf "整個專案：行 **%.1f%%**、分支 **%.1f%%**\n\n", 100*lc/(lm+lc), 100*bc/(bm+bc) }' "$csv"
+            echo "| 核心類別（門檻 70%） | 行 | 分支 |"
+            echo "|---|---:|---:|"
+            awk -F, -v core="$core" 'BEGIN { n=split(core, a, "\n"); for (i=1; i<=n; i++) want[a[i]]=1 }
+              NR>1 && ($2 "." $3) in want {
+                branch = ($6+$7) ? sprintf("%.0f%%", 100*$7/($6+$7)) : "-"
+                printf "| %s | %.0f%% | %s |\n", $3, 100*$9/($8+$9), branch }' "$csv"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: target/site/jacoco
+          if-no-files-found: ignore
 
       - name: Package application
         run: ./mvnw -B package -DskipTests
