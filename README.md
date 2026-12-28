@@ -171,6 +171,7 @@ sequenceDiagram
 | `finnhub.api-key` | [Finnhub](https://finnhub.io/) API 金鑰（建議改用環境變數 `FINNHUB_API_KEY`） |
 | `app.video.upload-dir` | 影片上傳目錄 |
 | `APP_ADMIN_USERNAME`、`APP_ADMIN_PASSWORD` | 第一次啟動時建立的後台管理員（環境變數，密碼至少 12 碼）；已有管理員時不使用 |
+| `AdminAccountInitializer` 的 `admin` | 展示用的超級帳號，啟動時自動建立，密碼寫在程式裡；正式開放使用前要刪掉程式與資料庫裡的帳號 |
 | `app.mediamtx.hls-url` | MediaMTX 的 HLS 位址，預設 `http://localhost:8888` |
 
 ### 3. 啟動
