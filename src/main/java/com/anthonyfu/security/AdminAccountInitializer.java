@@ -41,7 +41,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
                 .filter(exists -> !exists)
                 .flatMap(none -> create())
                 .then(createDemoAdmin())
-                .doOnError(e -> log.error("無法檢查管理員帳號，請確認已執行 03_DB.sql：{}", e.getMessage()))
+                .doOnError(e -> log.error("無法檢查管理員帳號，請確認已執行 stockdb.sql：{}", e.getMessage()))
                 .onErrorComplete()
                 .block();
     }

@@ -1,11 +1,300 @@
-﻿-- ════════════════════════════════════════════════════════════
--- 全台股基本資料 INSERT  (TWSE 上市 + TPEx 上櫃)
--- 資料來源: https://isin.twse.com.tw/isin/C_public.jsp
--- 產生日期: 2026-05-29 23:50
--- TWSE 普通股: 1080  ETF: 225
--- TPEx 普通股: 888  ETF: 115
--- 合計: 2308 筆
--- ════════════════════════════════════════════════════════════
+-- StockObservation 資料庫（PostgreSQL 16 以上）
+--
+-- 整個專案只有這一份 SQL，由上往下依序建立資料表、匯入台股清單、寫入示範資料。
+-- 第一次使用先建立資料庫，再執行這份檔案：
+--     createdb -U postgres stockdb
+--     psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
+--
+-- 可以重複執行：已經有的資料表與資料會保留，只補上缺少的部分（台股清單與概念股分類會更新成檔案裡的內容）。
+-- 後台管理員 admin 由程式啟動時自動建立，不在這份檔案裡。
+
+-- 檔案是 UTF-8，Windows 的 psql 預設可能是 Big5，先指定避免中文亂碼
+SET client_encoding = 'UTF8';
+
+-- 整份一起成功或一起取消，中途出錯不會留下一半的資料
+BEGIN;
+
+-- ════════════════════════════════════════════════════════════════
+-- 一、股票資料表
+-- ════════════════════════════════════════════════════════════════
+
+-- 股票基本資料表
+CREATE TABLE IF NOT EXISTS stocks (
+    id                  SERIAL PRIMARY KEY,
+    symbol              VARCHAR(20)  NOT NULL UNIQUE,          -- 股票代號 (e.g. 2330, AAPL)
+    name                VARCHAR(100) NOT NULL,                  -- 股票名稱
+    exchange            VARCHAR(10)  NOT NULL,                  -- 交易所：TWSE / TPEx / NYSE / NASDAQ
+    market_type         VARCHAR(10)  NOT NULL DEFAULT 'TWSE',  -- 市場別：TWSE上市 / TPEx上櫃
+    isin_code           VARCHAR(20),                            -- 國際證券識別碼 (TW0002330008)
+    currency            VARCHAR(10)  NOT NULL DEFAULT 'TWD',   -- 幣別
+    par_value           DECIMAL(10,2),                          -- 面額（元）
+    sector              VARCHAR(50),                            -- 產業別 (e.g. 半導體業)
+    industry            VARCHAR(80),                            -- 細分產業 (e.g. 積體電路設計)
+    capital             BIGINT,                                  -- 實收資本額（千元）
+    shares_outstanding  BIGINT,                                  -- 流通在外股數（股）
+    listed_date         DATE,                                    -- 掛牌日期
+    is_active           BOOLEAN      NOT NULL DEFAULT TRUE,     -- 是否正常交易
+    description         TEXT,                                                -- 公司簡介（可選）
+    created_at          TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,  -- 建立時間
+    updated_at          TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP   -- 最後更新時間
+);
+
+-- 股票價格歷史表
+CREATE TABLE IF NOT EXISTS stock_prices (
+    id             SERIAL PRIMARY KEY,                                        -- 自動遞增主鍵
+    stock_id       INTEGER       NOT NULL REFERENCES stocks(id) ON DELETE CASCADE, -- 對應 stocks.id
+    trade_date     DATE          NOT NULL,                                    -- 交易日期
+    open_price     DECIMAL(12,4) NOT NULL,                                    -- 開盤價
+    high_price     DECIMAL(12,4) NOT NULL,                                    -- 最高價
+    low_price      DECIMAL(12,4) NOT NULL,                                    -- 最低價
+    close_price    DECIMAL(12,4) NOT NULL,                                    -- 收盤價
+    adjusted_close DECIMAL(12,4),                                             -- 還原價（考慮除權息後調整）
+    change_price   DECIMAL(12,4),                -- 漲跌金額（TWSE 直接提供）
+    volume         BIGINT        NOT NULL,        -- 成交股數
+    turnover       BIGINT,                        -- 成交金額（元）
+    transactions   INTEGER,                       -- 成交筆數
+    UNIQUE (stock_id, trade_date)
+);
+
+-- 即時行情表
+CREATE TABLE IF NOT EXISTS stock_quotes (
+    id             SERIAL PRIMARY KEY,                                        -- 自動遞增主鍵（每股一列）
+    stock_id       INTEGER       NOT NULL REFERENCES stocks(id) ON DELETE CASCADE, -- 對應 stocks.id（UNIQUE 確保一股一列）
+    open_price     DECIMAL(12,4),                 -- 開盤價
+    high_price     DECIMAL(12,4),                 -- 最高價
+    low_price      DECIMAL(12,4),                 -- 最低價
+    current_price  DECIMAL(12,4) NOT NULL,        -- 現價
+    prev_close     DECIMAL(12,4),                 -- 昨日收盤
+    price_change   DECIMAL(12,4) NOT NULL,        -- 漲跌金額
+    change_percent DECIMAL(8,4)  NOT NULL,        -- 漲跌幅（%）
+    volume         BIGINT        NOT NULL,        -- 成交股數
+    turnover       BIGINT,                        -- 成交金額（元）
+    last_updated   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,       -- 最後更新時間
+    UNIQUE (stock_id)
+);
+
+-- 技術指標表
+CREATE TABLE IF NOT EXISTS stock_indicators (
+    id               SERIAL PRIMARY KEY,
+    stock_id         INTEGER NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,
+    indicator_date   DATE    NOT NULL,
+    -- 均線
+    ma_5             DECIMAL(12,4),    -- 5日均線（週線）
+    ma_10            DECIMAL(12,4),    -- 10日均線
+    ma_20            DECIMAL(12,4),    -- 20日均線（月線）
+    ma_50            DECIMAL(12,4),    -- 50日均線
+    ma_60            DECIMAL(12,4),    -- 60日均線（季線）
+    ma_120           DECIMAL(12,4),    -- 120日均線（半年線）
+    ma_200           DECIMAL(12,4),    -- 200日均線
+    ma_240           DECIMAL(12,4),    -- 240日均線（年線）
+    -- RSI
+    rsi_14           DECIMAL(8,4),
+    -- MACD
+    macd             DECIMAL(10,6),
+    macd_signal      DECIMAL(10,6),
+    macd_histogram   DECIMAL(10,6),
+    -- KD
+    kdj_k            DECIMAL(8,4),     -- KD K值
+    kdj_d            DECIMAL(8,4),     -- KD D值
+    kdj_j            DECIMAL(8,4),     -- KD J值（3K-2D）
+    -- 布林通道（Bollinger Bands, 20MA ± 2σ）
+    bollinger_upper  DECIMAL(12,4),
+    bollinger_middle DECIMAL(12,4),
+    bollinger_lower  DECIMAL(12,4),
+    -- 乖離率
+    bias_5           DECIMAL(8,4),     -- 5日乖離率（%）
+    bias_20          DECIMAL(8,4),     -- 20日乖離率（%）
+    -- 量能均線
+    volume_ma_5      BIGINT,
+    volume_ma_20     BIGINT,
+    UNIQUE (stock_id, indicator_date)
+);
+
+-- 除權息記錄表
+CREATE TABLE IF NOT EXISTS dividends (
+    id              SERIAL PRIMARY KEY,
+    stock_id        INTEGER       NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,
+    year            INTEGER       NOT NULL,        -- 所屬年度
+    ex_date         DATE,                          -- 除息/除權日
+    record_date     DATE,                          -- 基準日
+    pay_date        DATE,                          -- 發放日
+    cash_dividend   DECIMAL(10,4),                 -- 現金股利（元/股）
+    stock_dividend  DECIMAL(10,4),                 -- 股票股利（元/股）
+    total_dividend  DECIMAL(10,4)                  -- 合計（元/股）
+        GENERATED ALWAYS AS (COALESCE(cash_dividend,0) + COALESCE(stock_dividend,0)) STORED,
+    yield_rate      DECIMAL(8,4),                  -- 殖利率（%），以除息日前收盤計算
+    created_at      TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (stock_id, year, ex_date)
+);
+
+-- 財務報表指標表（季報/年報）
+CREATE TABLE IF NOT EXISTS stock_financials (
+    id               SERIAL PRIMARY KEY,
+    stock_id         INTEGER NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,
+    report_year      INTEGER NOT NULL,
+    report_quarter   INTEGER,             -- 1~4；NULL = 年報
+    revenue          BIGINT,              -- 營業收入（千元）
+    gross_profit     BIGINT,              -- 毛利（千元）
+    operating_income BIGINT,              -- 營業利益（千元）
+    net_income       BIGINT,              -- 稅後淨利（千元）
+    eps              DECIMAL(10,4),       -- 每股盈餘（元）
+    bvps             DECIMAL(10,4),       -- 每股淨值（元）
+    roe              DECIMAL(8,4),        -- 股東權益報酬率（%）
+    roa              DECIMAL(8,4),        -- 資產報酬率（%）
+    gross_margin     DECIMAL(8,4),        -- 毛利率（%）
+    op_margin        DECIMAL(8,4),        -- 營業利益率（%）
+    net_margin       DECIMAL(8,4),        -- 淨利率（%）
+    per              DECIMAL(10,4),       -- 本益比（報告期末）
+    pbr              DECIMAL(10,4),       -- 股價淨值比
+    created_at       TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (stock_id, report_year, report_quarter)
+);
+
+CREATE INDEX IF NOT EXISTS idx_stocks_market_type ON stocks (market_type);
+CREATE INDEX IF NOT EXISTS idx_stocks_sector      ON stocks (sector);
+CREATE INDEX IF NOT EXISTS idx_stocks_is_active   ON stocks (is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_prices_date        ON stock_prices (trade_date DESC);
+CREATE INDEX IF NOT EXISTS idx_quotes_updated     ON stock_quotes (last_updated DESC);
+
+-- ════════════════════════════════════════════════════════════════
+-- 二、會員、自選股、概念股資料表
+-- ════════════════════════════════════════════════════════════════
+
+-- 用戶表
+CREATE TABLE IF NOT EXISTS users (
+    id            SERIAL PRIMARY KEY,                                        -- 自動遞增主鍵
+    username      VARCHAR(50)  NOT NULL UNIQUE,                              -- 用戶帳號（唯一）
+    email         VARCHAR(100) NOT NULL UNIQUE,                              -- 電子信箱（唯一）
+    password_hash VARCHAR(255) NOT NULL,                                     -- bcrypt 雜湊密碼
+    created_at    TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,        -- 註冊時間
+    last_login    TIMESTAMP WITH TIME ZONE                                   -- 最後登入時間
+);
+
+-- 自選股表
+CREATE TABLE IF NOT EXISTS watchlists (
+    id       SERIAL PRIMARY KEY,                                              -- 自動遞增主鍵
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,        -- 對應 users.id
+    stock_id INTEGER NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,       -- 對應 stocks.id
+    added_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,             -- 加入自選股時間
+    notes    TEXT,                                                            -- 備忘錄（可選）
+    UNIQUE (user_id, stock_id)
+);
+
+CREATE TABLE IF NOT EXISTS stock_concept_categories (
+    id          SERIAL PRIMARY KEY,                                           -- 自動遞增主鍵
+    code        VARCHAR(20)  NOT NULL UNIQUE,                                 -- 分類代碼 (AI, NVIDIA ...)
+    name        VARCHAR(50)  NOT NULL,                                        -- 中文分類名稱
+    description TEXT,                                                         -- 分類說明
+    created_at  TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP            -- 建立時間
+);
+
+CREATE TABLE IF NOT EXISTS stock_concept_relations (
+    id          SERIAL PRIMARY KEY,                                                                   -- 自動遞增主鍵
+    stock_id    INTEGER      NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,                       -- 對應 stocks.id
+    category_id INTEGER      NOT NULL REFERENCES stock_concept_categories(id) ON DELETE CASCADE,     -- 對應分類 id
+    weight      DECIMAL(5,2) NOT NULL DEFAULT 1.0,                                                   -- 關聯強度（1.0=主要概念股）
+    UNIQUE (stock_id, category_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_concept_cat_code  ON stock_concept_categories (code);
+CREATE INDEX IF NOT EXISTS idx_concept_rel_stock ON stock_concept_relations (stock_id);
+CREATE INDEX IF NOT EXISTS idx_concept_rel_cat   ON stock_concept_relations (category_id);
+
+-- 會員角色：MEMBER 一般會員、MENTOR 專家（可開直播）、ADMIN 後台管理員
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role         VARCHAR(10) NOT NULL DEFAULT 'MEMBER';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active    BOOLEAN     NOT NULL DEFAULT TRUE;
+
+-- ════════════════════════════════════════════════════════════════
+-- 三、影片、專家、訂閱、課程、訂單資料表
+-- ════════════════════════════════════════════════════════════════
+
+-- 影片資料表（取代原本的 videos/metadata.json，方便日後擴充欄位與查詢）
+CREATE TABLE IF NOT EXISTS videos (
+    id           SERIAL PRIMARY KEY,                                      -- 自動遞增主鍵
+    filename     VARCHAR(255) NOT NULL UNIQUE,                            -- 影片檔名（對應 resources/videos/ 下的實體檔案）
+    title        VARCHAR(200) NOT NULL,                                   -- 標題
+    description  TEXT,                                                    -- 簡介
+    category     VARCHAR(50)  NOT NULL DEFAULT '未分類',                  -- 分類
+    tags         TEXT[],                                                  -- 標籤（陣列）
+    release_date DATE,                                                    -- 發布日期
+    created_at   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,      -- 建立時間
+    updated_at   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP       -- 最後更新時間
+);
+
+CREATE INDEX IF NOT EXISTS idx_videos_category ON videos (category);
+
+-- 專家（授課者）
+CREATE TABLE IF NOT EXISTS mentors (
+    id            SERIAL PRIMARY KEY,
+    user_id       INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,  -- 登入帳號；連結後才能開直播
+    name          VARCHAR(50)  NOT NULL,                                   -- 姓名
+    headline      VARCHAR(100) NOT NULL,                                   -- 一句話介紹
+    bio           TEXT,                                                    -- 自我介紹
+    specialties   VARCHAR(200),                                            -- 專長，以「、」分隔
+    credentials   TEXT,                                                    -- 資歷，每行一項：年份｜內容
+    years         INTEGER      NOT NULL DEFAULT 0,                         -- 投資年資
+    intro_video   VARCHAR(255),                                            -- 介紹影片檔名（videos.filename）
+    is_published  BOOLEAN      NOT NULL DEFAULT FALSE,                     -- 是否在前台顯示
+    sort_order    INTEGER      NOT NULL DEFAULT 0,
+    created_at    TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 訂閱：會員訂閱專家後可以觀看其直播
+CREATE TABLE IF NOT EXISTS subscriptions (
+    user_id    INTEGER NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
+    mentor_id  INTEGER NOT NULL REFERENCES mentors(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, mentor_id)
+);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_mentor ON subscriptions (mentor_id);
+
+-- 付費課程
+CREATE TABLE IF NOT EXISTS courses (
+    id           SERIAL PRIMARY KEY,
+    mentor_id    INTEGER      NOT NULL REFERENCES mentors(id) ON DELETE RESTRICT,
+    title        VARCHAR(100) NOT NULL,
+    summary      VARCHAR(200) NOT NULL,                                    -- 列表上的簡短說明
+    description  TEXT,                                                     -- 完整說明
+    level        VARCHAR(10)  NOT NULL DEFAULT '入門',                     -- 入門、進階、專業
+    price        INTEGER      NOT NULL CHECK (price >= 0),                 -- 售價（新台幣）
+    is_published BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 課程單元
+CREATE TABLE IF NOT EXISTS course_lessons (
+    id             SERIAL PRIMARY KEY,
+    course_id      INTEGER      NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    title          VARCHAR(100) NOT NULL,
+    video_filename VARCHAR(255) REFERENCES videos(filename) ON DELETE SET NULL,
+    is_preview     BOOLEAN      NOT NULL DEFAULT FALSE,                    -- 未購買也能試看
+    sort_order     INTEGER      NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_lessons_course ON course_lessons (course_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_lessons_video  ON course_lessons (video_filename);
+
+-- 訂單：PENDING 待付款、PAID 已付款（可觀看）、CANCELLED 已取消
+CREATE TABLE IF NOT EXISTS orders (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER     NOT NULL REFERENCES users(id)   ON DELETE RESTRICT,
+    course_id  INTEGER     NOT NULL REFERENCES courses(id) ON DELETE RESTRICT,
+    price      INTEGER     NOT NULL,                                       -- 下單當時的售價
+    status     VARCHAR(10) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'CANCELLED')),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    handled_at TIMESTAMP WITH TIME ZONE,                                   -- 確認付款或取消的時間
+    handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL             -- 處理的管理員
+);
+-- 同一位會員對同一門課只能有一張有效訂單
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_active ON orders (user_id, course_id) WHERE status <> 'CANCELLED';
+
+-- ════════════════════════════════════════════════════════════════
+-- 四、全台股基本資料（上市與上櫃，共 2308 筆）
+--     資料來源：https://isin.twse.com.tw/isin/C_public.jsp（2026-05-29）
+--     也可以改用 POST /api/import/twse 匯入最新清單
+-- ════════════════════════════════════════════════════════════════
 
 INSERT INTO stocks
   (symbol, name, exchange, market_type, sector, industry, currency, par_value, isin_code, listed_date, is_active)
@@ -2327,3 +2616,272 @@ ON CONFLICT (symbol) DO UPDATE SET
   listed_date = COALESCE(stocks.listed_date, EXCLUDED.listed_date),
   is_active   = EXCLUDED.is_active,
   updated_at  = CURRENT_TIMESTAMP;
+
+-- ════════════════════════════════════════════════════════════════
+-- 五、概念股分類與關聯
+--     要放在股票之後；清單裡沒有的股票會自動略過
+-- ════════════════════════════════════════════════════════════════
+
+INSERT INTO stock_concept_categories (code, name, description) VALUES
+('AI',       'AI人工智能',     'AI晶片設計/製造、算力基礎設施、AI應用'),
+('NVIDIA',   '輝達供應鏈',     'NVIDIA GB200/GB300 AI伺服器、CoWoS先進封裝供應鏈'),
+('APPLE',    '蘋果概念股',     'Apple iPhone/Mac/iPad 零組件供應鏈'),
+('TSMC_SC',  '台積電供應鏈',   '台積電先進製程材料、封裝測試、基板商'),
+('EV',       '電動車',         '電動車零組件、充電樁、動力/熱管理系統'),
+('5G',       '5G通信',         '5G網路設備、基站、終端晶片'),
+('SERVER',   '伺服器',         'AI/雲端伺服器設計代工、電源、散熱'),
+('SHIPPING', '航運',           '貨櫃航運、散裝航運、航空運輸'),
+('BIOTECH',  '生技醫療',       '新藥開發、醫療器材、基因工程、精準醫療'),
+('GREEN',    '綠能ESG',        '太陽能、風電、儲能、節能減碳'),
+('HIGHDY',   '高股息',         '年化現金殖利率穩定高於 4%'),
+('TW50',     '台灣50成分股',   '元大台灣50（0050）主要持股'),
+('ABF',      'ABF載板',        'AI晶片先進封裝用ABF高階基板供應鏈'),
+('CMOS',     'CMOS感測器',     '手機及車用相機影像感測器供應鏈'),
+('CLOUD',    '雲端運算',       '雲端服務、資料中心建置及維運'),
+('COOLING',  '散熱',           'AI伺服器液冷/風冷散熱解決方案'),
+('HBM',      'HBM記憶體',      'AI高頻寬記憶體（HBM）設計製造'),
+('DEFENSE',  '軍工航太',       '軍用電子、航太工業、國防採購受益')
+ON CONFLICT (code) DO UPDATE SET
+    name        = EXCLUDED.name,
+    description = EXCLUDED.description;
+
+INSERT INTO stock_concept_relations (stock_id, category_id)
+SELECT s.id, c.id FROM stocks s, stock_concept_categories c
+WHERE (s.symbol, c.code) IN (
+    -- ★ AI 人工智能
+    ('2330','AI'),('2454','AI'),('2382','AI'),('2356','AI'),('3231','AI'),
+    ('4938','AI'),('3711','AI'),('2308','AI'),('2379','AI'),('3037','AI'),
+    ('3034','AI'),('3443','AI'),('5274','AI'),('6669','AI'),('3017','AI'),
+    ('8046','AI'),('6789','AI'),
+    -- ★ 輝達供應鏈
+    ('2330','NVIDIA'),('3711','NVIDIA'),('3037','NVIDIA'),('2382','NVIDIA'),
+    ('2308','NVIDIA'),('3533','NVIDIA'),('2356','NVIDIA'),('2303','NVIDIA'),
+    ('6239','NVIDIA'),('8046','NVIDIA'),('5274','NVIDIA'),('6669','NVIDIA'),
+    ('3017','NVIDIA'),('2360','NVIDIA'),
+    -- ★ 蘋果概念股
+    ('2317','APPLE'),('4938','APPLE'),('3008','APPLE'),('2474','APPLE'),
+    ('2354','APPLE'),('2382','APPLE'),('2301','APPLE'),('3533','APPLE'),
+    ('2327','APPLE'),('2395','APPLE'),('3037','APPLE'),('2357','APPLE'),
+    -- ★ 台積電供應鏈
+    ('3443','TSMC_SC'),('5347','TSMC_SC'),('6770','TSMC_SC'),('2449','TSMC_SC'),
+    ('6239','TSMC_SC'),('3037','TSMC_SC'),('3533','TSMC_SC'),('2303','TSMC_SC'),
+    ('2344','TSMC_SC'),('8046','TSMC_SC'),('6274','TSMC_SC'),
+    -- ★ 電動車
+    ('2308','EV'),('1590','EV'),('2049','EV'),('2201','EV'),('2207','EV'),
+    ('2105','EV'),('3017','EV'),
+    -- ★ 5G
+    ('2412','5G'),('3045','5G'),('4904','5G'),('2454','5G'),
+    ('4551','5G'),('2379','5G'),('3034','5G'),
+    -- ★ 伺服器
+    ('2382','SERVER'),('2356','SERVER'),('3231','SERVER'),('4938','SERVER'),
+    ('2301','SERVER'),('2308','SERVER'),('3017','SERVER'),('6669','SERVER'),
+    ('3706','SERVER'),('5274','SERVER'),
+    -- ★ 航運
+    ('2603','SHIPPING'),('2609','SHIPPING'),('2615','SHIPPING'),
+    ('2606','SHIPPING'),('2610','SHIPPING'),('2618','SHIPPING'),
+    ('2634','SHIPPING'),('2601','SHIPPING'),('2605','SHIPPING'),
+    -- ★ 生技醫療
+    ('1760','BIOTECH'),('4174','BIOTECH'),('4736','BIOTECH'),
+    ('4151','BIOTECH'),('4726','BIOTECH'),('1762','BIOTECH'),
+    -- ★ 綠能 ESG
+    ('2308','GREEN'),('1590','GREEN'),('00850','GREEN'),
+    -- ★ 高股息
+    ('2412','HIGHDY'),('0056','HIGHDY'),('00878','HIGHDY'),('2002','HIGHDY'),
+    ('5880','HIGHDY'),('2886','HIGHDY'),('1101','HIGHDY'),('2892','HIGHDY'),
+    ('2880','HIGHDY'),('2603','HIGHDY'),('00919','HIGHDY'),('00929','HIGHDY'),
+    -- ★ 台灣50成分股（依 2024Q4 持股）
+    ('2330','TW50'),('2317','TW50'),('2454','TW50'),('2382','TW50'),
+    ('2308','TW50'),('2412','TW50'),('3711','TW50'),('2881','TW50'),
+    ('2882','TW50'),('1303','TW50'),('1301','TW50'),('2303','TW50'),
+    ('2327','TW50'),('2357','TW50'),('2379','TW50'),('3008','TW50'),
+    ('2002','TW50'),('2886','TW50'),('2891','TW50'),('1326','TW50'),
+    ('2890','TW50'),('6505','TW50'),('2884','TW50'),('3231','TW50'),
+    ('2885','TW50'),('2912','TW50'),('2603','TW50'),('2609','TW50'),
+    ('1216','TW50'),('2049','TW50'),('2395','TW50'),('2207','TW50'),
+    ('4938','TW50'),('1590','TW50'),('5880','TW50'),('3045','TW50'),
+    -- ★ ABF 載板
+    ('3037','ABF'),('8046','ABF'),('6274','ABF'),
+    -- ★ CMOS 感測器
+    ('3008','CMOS'),('2474','CMOS'),('6789','CMOS'),
+    -- ★ 雲端運算
+    ('2382','CLOUD'),('2356','CLOUD'),('3231','CLOUD'),('4938','CLOUD'),
+    ('2412','CLOUD'),
+    -- ★ 散熱
+    ('3017','COOLING'),('2308','COOLING'),('2360','COOLING'),
+    -- ★ HBM 記憶體
+    ('2344','HBM'),('2408','HBM'),('2330','HBM'),('3711','HBM'),
+    -- ★ 軍工航太
+    ('2634','DEFENSE'),('2610','DEFENSE'),('2618','DEFENSE')
+)
+ON CONFLICT (stock_id, category_id) DO NOTHING;
+
+-- ════════════════════════════════════════════════════════════════
+-- 六、影片
+--     新增影片：把檔案放進 resources/videos/，再到後台編輯或在這裡新增一筆
+-- ════════════════════════════════════════════════════════════════
+
+-- 內建檔案是測試播放用的畫面，不是真正的課程內容，所以標題都註明「示範」
+INSERT INTO videos (filename, title, description, category, tags, release_date) VALUES
+('sample.mp4', '範例影片', '系統內建的範例影片，可用來測試播放與串流功能。', '範例', ARRAY['demo','sample'], '2026-01-01'),
+('1.mp4', '專家介紹示範影片 A', '測試播放用的示範畫面，正式的介紹影片可以在後台更換。', '專家介紹', ARRAY['示範','介紹'], '2026-01-01'),
+('2.mp4', '專家介紹示範影片 B', '測試播放用的示範畫面，正式的介紹影片可以在後台更換。', '專家介紹', ARRAY['示範','介紹'], '2026-01-01'),
+('3.mp4', '專家介紹示範影片 C', '測試播放用的示範畫面，正式的介紹影片可以在後台更換。', '專家介紹', ARRAY['示範','介紹'], '2026-01-01'),
+('4.mp4', '課程試看示範影片', '測試播放用的示範畫面，用在各課程開放試看的單元。', '課程', ARRAY['示範','試看'], '2026-01-01'),
+('5.mp4', '課程單元示範影片 A', '測試播放用的示範畫面，購買課程後才能觀看。', '課程', ARRAY['示範','付費單元'], '2026-01-01'),
+('6.mp4', '課程單元示範影片 B', '測試播放用的示範畫面，購買課程後才能觀看。', '課程', ARRAY['示範','付費單元'], '2026-01-01')
+ON CONFLICT (filename) DO UPDATE SET
+    title       = EXCLUDED.title,
+    description = EXCLUDED.description,
+    category    = EXCLUDED.category,
+    tags        = EXCLUDED.tags,
+    updated_at  = CURRENT_TIMESTAMP
+WHERE videos.description LIKE '請編輯資料庫中的這筆資料%';   -- 只更新還沒編輯過的影片，後台改過的保留
+
+-- ════════════════════════════════════════════════════════════════
+-- 七、示範資料：專家、課程、會員、訂單
+--     人物、資歷、課程與訂單都是虛構的，只用來展示網站功能；正式開放前請在後台刪除
+--     同名的專家、課程、會員已經存在時會略過，不會重複新增
+-- ════════════════════════════════════════════════════════════════
+
+-- 專家沒有連結登入帳號；要示範開直播時，到後台的專家編輯頁選擇帳號
+INSERT INTO mentors (name, headline, bio, specialties, credentials, years, intro_video, is_published, sort_order)
+SELECT d.name, d.headline, d.bio, d.specialties, d.credentials, d.years, d.intro_video, TRUE, d.sort_order
+FROM (VALUES
+    ('林書衡（示範）', '從財報讀懂一家公司，長期持有好企業', E'我相信投資的本質是買下一門生意。\n課程會帶你一步步讀懂損益表、資產負債表與現金流量表，建立自己的選股清單。', '基本面、財報分析、存股', E'2008｜進入投信擔任產業研究員\n2014｜管理台股中小型基金\n2020｜開始寫作與授課', 18, '1.mp4', 1),
+    ('周以寧（示範）', '用技術分析找到進出場的節奏', E'每一根 K 線都是市場情緒的紀錄。\n我會在盤後直播中，用當天的走勢說明支撐、壓力與量價關係。', '技術分析、波段操作、風險控管', E'2012｜期貨自營部交易員\n2017｜成立個人交易工作室\n2022｜開設技術分析課程', 14, '2.mp4', 2),
+    ('許知遠（示範）', '用 ETF 與資產配置，讓投資回到生活', E'大多數人需要的不是明牌，而是一份能長期執行的計畫。\n一起從目標、風險與時間開始，規劃自己的投資組合。', 'ETF、資產配置、退休規劃', E'2010｜銀行財富管理顧問\n2016｜取得國際理財規劃證照\n2021｜專職理財教育', 16, '3.mp4', 3),
+    ('沈亦凡（示範）', '看懂產業鏈，理解公司站在哪個位置', E'一家公司的前景，常常藏在它的上游與下游裡。\n我會用產業鏈的角度，帶你整理半導體、伺服器與電動車的供應關係。', '產業分析、半導體、供應鏈', E'2011｜電子業產品企劃\n2015｜轉任科技產業分析師\n2023｜開設產業研究課程', 15, '1.mp4', 4),
+    ('葉青禾（示範）', '先學會保護本金，再談獲利', E'市場上最貴的學費，多半來自沒有計畫的進場。\n我專注在部位大小、停損與交易紀錄，幫你建立可以重複執行的流程。', '風險控管、交易心理、部位管理', E'2013｜證券公司風險管理部\n2018｜個人投資者\n2024｜開設風險管理課程', 13, '2.mp4', 5)
+) AS d(name, headline, bio, specialties, credentials, years, intro_video, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM mentors m WHERE m.name = d.name)
+ORDER BY d.sort_order;
+
+INSERT INTO courses (mentor_id, title, summary, description, level, price, is_published)
+SELECT m.id, d.title, d.summary, d.description, d.level, d.price, TRUE
+FROM (VALUES
+    ('林書衡（示範）', '三張財報看懂一家公司', '從零開始讀懂損益表、資產負債表與現金流量表', E'適合第一次接觸財報的投資人。\n每個單元都會搭配練習，學完能自己整理一家公司的重點數字。', '入門', 2400),
+    ('周以寧（示範）', '量價關係實戰', '用成交量確認趨勢，提高進出場的把握', E'適合已經會看 K 線，想進一步判斷趨勢強弱的投資人。', '進階', 3600),
+    ('許知遠（示範）', '打造自己的 ETF 組合', '從目標到配置比例，完成一份可以執行的計畫', E'課程結束後，你會有一份自己的投資計畫書。', '入門', 1800),
+    ('林書衡（示範）', '存股組合的健康檢查', '用五個指標定期檢視手上的持股', E'適合已經開始存股，想知道該不該繼續持有的投資人。', '進階', 2800),
+    ('周以寧（示範）', 'K 線入門：從一根到一組', '認識 K 線、均線與常見型態', E'不需要任何基礎，從看懂一根 K 線開始。', '入門', 1500),
+    ('沈亦凡（示範）', '半導體產業鏈地圖', '從設計、製造到封測，一次看懂分工', E'整理半導體的上中下游，搭配網站的概念股分類一起學習。', '進階', 3200),
+    ('沈亦凡（示範）', '財報之外的產業研究', '學會找資料、整理資料、提出自己的看法', E'適合想自己寫產業筆記的投資人。\n會介紹公開資訊的查詢方式與整理方法。', '專業', 4800),
+    ('葉青禾（示範）', '部位管理與停損計畫', '決定買多少，比決定買什麼更重要', E'用簡單的算式控制每一筆交易的風險。', '入門', 1600),
+    ('葉青禾（示範）', '交易紀錄與檢討', '用紀錄找到自己的盲點', E'附上可以直接使用的紀錄欄位，養成每週檢討的習慣。', '進階', 2200)
+) AS d(mentor, title, summary, description, level, price)
+JOIN mentors m ON m.name = d.mentor
+WHERE NOT EXISTS (SELECT 1 FROM courses c WHERE c.title = d.title)
+ORDER BY m.sort_order, d.price;
+
+-- 每門課的第一個單元開放試看；已經有單元的課程不再新增
+INSERT INTO course_lessons (course_id, title, video_filename, is_preview, sort_order)
+SELECT c.id, d.title, d.video, d.is_preview, d.sort_order
+FROM (VALUES
+    ('三張財報看懂一家公司', '課程導覽', '4.mp4', TRUE, 1),
+    ('三張財報看懂一家公司', '損益表：公司賺不賺錢', '5.mp4', FALSE, 2),
+    ('三張財報看懂一家公司', '資產負債表與現金流量表', '6.mp4', FALSE, 3),
+    ('量價關係實戰', '課程導覽', '4.mp4', TRUE, 1),
+    ('量價關係實戰', '量增價漲與量價背離', '5.mp4', FALSE, 2),
+    ('量價關係實戰', '案例練習', '6.mp4', FALSE, 3),
+    ('打造自己的 ETF 組合', '課程導覽', '4.mp4', TRUE, 1),
+    ('打造自己的 ETF 組合', '認識 ETF 的種類與費用', '5.mp4', FALSE, 2),
+    ('打造自己的 ETF 組合', '決定配置比例與再平衡', '6.mp4', FALSE, 3),
+    ('存股組合的健康檢查', '課程導覽', '4.mp4', TRUE, 1),
+    ('存股組合的健康檢查', '股利的來源與穩定度', '5.mp4', FALSE, 2),
+    ('存股組合的健康檢查', '建立年度檢查表', '6.mp4', FALSE, 3),
+    ('K 線入門：從一根到一組', '課程導覽', '4.mp4', TRUE, 1),
+    ('K 線入門：從一根到一組', '單根 K 線的意義', '5.mp4', FALSE, 2),
+    ('K 線入門：從一根到一組', '均線與趨勢', '6.mp4', FALSE, 3),
+    ('半導體產業鏈地圖', '課程導覽', '4.mp4', TRUE, 1),
+    ('半導體產業鏈地圖', 'IC 設計與晶圓製造', '5.mp4', FALSE, 2),
+    ('半導體產業鏈地圖', '封裝測試與載板', '6.mp4', FALSE, 3),
+    ('財報之外的產業研究', '課程導覽', '4.mp4', TRUE, 1),
+    ('財報之外的產業研究', '公開資訊去哪裡找', '5.mp4', FALSE, 2),
+    ('財報之外的產業研究', '寫出一份產業筆記', '6.mp4', FALSE, 3),
+    ('部位管理與停損計畫', '課程導覽', '4.mp4', TRUE, 1),
+    ('部位管理與停損計畫', '一筆交易能承受多少損失', '5.mp4', FALSE, 2),
+    ('部位管理與停損計畫', '停損與出場計畫', '6.mp4', FALSE, 3),
+    ('交易紀錄與檢討', '課程導覽', '4.mp4', TRUE, 1),
+    ('交易紀錄與檢討', '紀錄哪些欄位', '5.mp4', FALSE, 2),
+    ('交易紀錄與檢討', '每週檢討的步驟', '6.mp4', FALSE, 3)
+) AS d(course, title, video, is_preview, sort_order)
+JOIN courses c ON c.title = d.course
+JOIN mentors m ON m.id = c.mentor_id AND m.name LIKE '%（示範）'
+WHERE NOT EXISTS (SELECT 1 FROM course_lessons l WHERE l.course_id = c.id);
+
+-- 示範會員，密碼都是 demo1234（最後一位是停用狀態）
+INSERT INTO users (username, email, password_hash, display_name, role, is_active, created_at)
+SELECT d.username, d.username || '@example.com', '$2a$10$F/tWpMTiMr/dm1TzWcEA6OZ8srdbAp9g2A76Q/17/RlN/LLUzwh/m',
+       d.display_name, 'MEMBER', d.is_active, CURRENT_TIMESTAMP - d.days * INTERVAL '1 day'
+FROM (VALUES
+    ('demo01', '林小晴', TRUE, 62),
+    ('demo02', '陳柏宇', TRUE, 54),
+    ('demo03', '張雅筑', TRUE, 46),
+    ('demo04', '黃子軒', TRUE, 38),
+    ('demo05', '吳佳穎', TRUE, 30),
+    ('demo06', '李承翰', FALSE, 22)
+) AS d(username, display_name, is_active, days)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO watchlists (user_id, stock_id, notes)
+SELECT u.id, s.id, NULLIF(d.notes, '')
+FROM (VALUES
+    ('demo01', '2330', '長期持有觀察'),
+    ('demo01', '0050', '每月定期定額'),
+    ('demo01', '2454', ''),
+    ('demo02', '2317', ''),
+    ('demo02', '2382', '伺服器相關'),
+    ('demo02', '3231', ''),
+    ('demo03', '0056', ''),
+    ('demo03', '00878', '比較配息頻率'),
+    ('demo04', '2603', '航運循環觀察'),
+    ('demo05', '2412', '')
+) AS d(username, symbol, notes)
+JOIN users u ON u.username = d.username
+JOIN stocks s ON s.symbol = d.symbol
+ON CONFLICT DO NOTHING;
+
+INSERT INTO subscriptions (user_id, mentor_id)
+SELECT u.id, m.id
+FROM (VALUES
+    ('demo01', '林書衡（示範）'),
+    ('demo01', '許知遠（示範）'),
+    ('demo02', '周以寧（示範）'),
+    ('demo02', '沈亦凡（示範）'),
+    ('demo03', '許知遠（示範）'),
+    ('demo03', '林書衡（示範）'),
+    ('demo04', '葉青禾（示範）'),
+    ('demo04', '周以寧（示範）'),
+    ('demo05', '林書衡（示範）'),
+    ('demo05', '沈亦凡（示範）'),
+    ('demo05', '許知遠（示範）')
+) AS d(username, mentor)
+JOIN users u ON u.username = d.username
+JOIN mentors m ON m.name = d.mentor
+ON CONFLICT DO NOTHING;
+
+-- 訂單涵蓋待付款、已付款、已取消三種狀態；同一位會員對同一門課已經有訂單時略過
+INSERT INTO orders (user_id, course_id, price, status, created_at, handled_at)
+SELECT u.id, c.id, c.price, d.status, CURRENT_TIMESTAMP - d.days * INTERVAL '1 day',
+       CASE WHEN d.status <> 'PENDING' THEN CURRENT_TIMESTAMP - d.days * INTERVAL '1 day' + INTERVAL '3 hours' END
+FROM (VALUES
+    ('demo01', '三張財報看懂一家公司', 'PAID', 40),
+    ('demo02', '量價關係實戰', 'PAID', 36),
+    ('demo03', '打造自己的 ETF 組合', 'PAID', 33),
+    ('demo04', '部位管理與停損計畫', 'PAID', 29),
+    ('demo01', '打造自己的 ETF 組合', 'PAID', 25),
+    ('demo05', '半導體產業鏈地圖', 'PAID', 21),
+    ('demo02', '半導體產業鏈地圖', 'CANCELLED', 18),
+    ('demo03', '三張財報看懂一家公司', 'PAID', 14),
+    ('demo05', '三張財報看懂一家公司', 'PAID', 10),
+    ('demo04', 'K 線入門：從一根到一組', 'PAID', 7),
+    ('demo02', '財報之外的產業研究', 'PENDING', 3),
+    ('demo01', '存股組合的健康檢查', 'PENDING', 1),
+    ('demo05', '交易紀錄與檢討', 'PENDING', 0)
+) AS d(username, course, status, days)
+JOIN users u ON u.username = d.username
+JOIN courses c ON c.title = d.course
+WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id AND o.course_id = c.id)
+ORDER BY d.days DESC;
+
+COMMIT;

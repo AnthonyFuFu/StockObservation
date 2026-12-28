@@ -150,16 +150,15 @@ sequenceDiagram
 
 ### 1. 建立資料庫
 
-依序執行：
+只有一份 [`stockdb.sql`](stockdb.sql)，會依序建立資料表、匯入全台股清單、寫入示範資料：
 
-| 檔案 | 內容 |
-|------|------|
-| [`01_DB.sql`](01_DB.sql) | 初始資料表 |
-| [`02_DB.sql`](02_DB.sql) | 概念股分類等擴充 |
-| [`DB_twse_full.sql`](DB_twse_full.sql) | 全台股資料（也可改用 `POST /api/import/twse` 匯入） |
-| [`Video.sql`](Video.sql) | 影片資料表 |
-| [`03_DB.sql`](03_DB.sql) | 會員角色、專家、訂閱、課程、訂單 |
-| [`Demo.sql`](Demo.sql) | 選用：開發用示範資料（虛構人物，請勿匯入正式資料庫） |
+```bash
+createdb -U postgres stockdb
+psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
+```
+
+- 可以重複執行，已經有的資料會保留；舊版資料庫也執行同一份檔案即可補齊欄位與資料表。
+- 示範會員是 `demo01`～`demo05`，密碼 `demo1234`；專家、課程、訂單都是虛構的，正式開放前請在後台刪除。
 
 ### 2. 設定
 
