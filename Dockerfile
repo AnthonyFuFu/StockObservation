@@ -21,6 +21,8 @@ RUN ./mvnw -B -q package -DskipTests \
 
 # ---- 執行 ----
 FROM eclipse-temurin:21-jre-alpine AS runtime
+# 補上基底映像檔發布後才修正的系統套件
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 COPY --from=build /src/app.jar ./app.jar
