@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:with="notFound=${status == 404}, admin=${#strings.contains(path, '/admin/')}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${(notFound ? '找不到頁面' : '無法顯示頁面') + '｜Stock Observation'}">錯誤</title>
+    <link rel="icon" href="/api/common/icon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="/api/common/site.css">
+    <script type="module" src="/api/common/site.js"></script>
+</head>
+<body>
+<header class="site-head"></header>
+<main class="wrap"><div class="gate">
+    <p class="gate-code num" th:text="${status}">404</p>
+    <h1 th:text="${notFound ? '找不到這個頁面' : '目前無法顯示這個頁面'}">找不到這個頁面</h1>
+    <p class="soft" th:text="${notFound ? '網址可能輸入錯誤，或是頁面已經移除。' : '請稍後再試一次；如果持續發生，請聯絡管理員。'}"></p>
+    <p class="gate-actions" th:if="${admin}"><a class="button button-gold" href="/api/admin">回到後台</a></p>
+    <p class="gate-actions" th:unless="${admin}"><a class="button button-gold" href="/api/index.html">回到首頁</a><a class="button" href="/api/stock/index.html">開始看盤</a></p>
+</div></main>
+<footer class="site-foot"></footer>
+</body>
+</html>

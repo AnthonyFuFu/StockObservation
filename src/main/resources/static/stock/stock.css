@@ -28,6 +28,7 @@ button { font: inherit; color: inherit; }
 .quote .chart { height: 400px; }
 .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 34px; padding-top: 20px; } .numbers h3 { font: 600 15px Manrope, 'Noto Sans TC', sans-serif; color: var(--gold); padding-bottom: 8px; border-bottom: 1px solid var(--line-gold); }
 .facts div, .peer { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; } .facts dt { color: var(--soft); } .facts dd { font-weight: 600; text-align: right; }
+.numbers h4 { margin: 16px 0 0; font-size: 14px; font-weight: 600; color: var(--soft); } #alert > p { font-size: 14px; padding-top: 10px; } .alert-fields { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; } .alert-fields .button { padding: 0 16px; } .alert-fields select, .alert-fields input { background: var(--bg); padding-inline: 10px; }
 .range { padding: 14px 0 8px; } .range p { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft); } .track { position: relative; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--down), #6d6453, var(--up)); margin-bottom: 9px; } .track i { position: absolute; top: -5px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--surface); }
 .peer { width: 100%; border-width: 0 0 1px; background: none; cursor: pointer; text-align: left; } .peer:hover { color: var(--gold-light); } .peer span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .concepts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; } .concepts button { background: none; cursor: pointer; min-height: 32px; } .concepts button:hover { background: #2a2314; }
@@ -46,4 +47,5 @@ button { font: inherit; color: inherit; }
     .quote { padding: 8px 16px 22px; } .back { display: inline-block; border: 0; background: none; color: var(--gold-light); min-height: 44px; padding: 0; cursor: pointer; }
     .map { height: 560px; }
 }
+@media (min-width: 641px) and (max-width: 1280px) { .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .numbers { grid-template-columns: minmax(0, 1fr); gap: 24px; } .last { text-align: left; } .quote .chart { height: 330px; } .quote-head { gap: 8px; } .segments button { padding: 0 12px; } .us span { font-size: 13px; } .us b { font-size: 15px; } }

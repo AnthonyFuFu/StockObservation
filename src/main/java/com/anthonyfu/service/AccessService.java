@@ -22,6 +22,16 @@ public class AccessService {
         return isSubscribed(user, room.mentorId());
     }
 
+    /** 直播回放與直播的條件相同：訂閱者、專家本人與管理員。user 為 null 代表沒有登入 */
+    public Mono<Boolean> canWatchReplay(LoginUser user, Long mentorId) {
+        if (user == null) return Mono.just(false);
+        if (user.isAdmin()) return Mono.just(true);
+        return exists("""
+                SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = :user AND mentor_id = :target)
+                    OR EXISTS (SELECT 1 FROM mentors WHERE id = :target AND user_id = :user)
+                """, user, mentorId);
+    }
+
     public Mono<Boolean> isSubscribed(LoginUser user, Long mentorId) {
         return exists("SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = :user AND mentor_id = :target)", user, mentorId);
     }
@@ -36,13 +46,14 @@ public class AccessService {
     }
 
     /**
-     * 影片檔案是否可以觀看。沒有放進任何課程的影片、專家介紹影片與試看單元是公開的，
-     * 其他只給買過課程的會員與授課者本人。user 為 null 代表沒有登入。
+     * 影片檔案是否可以觀看。管理員上傳且沒有放進任何課程的影片、專家介紹影片與試看單元是公開的；
+     * 直播回放給訂閱者，課程影片給買過的會員，專家可以看自己上傳與課程裡的影片。user 為 null 代表沒有登入。
      */
     public Mono<Boolean> canWatchVideo(LoginUser user, String filename) {
         if (user != null && user.isAdmin()) return Mono.just(true);
         return db.sql("""
-                SELECT NOT EXISTS (SELECT 1 FROM course_lessons WHERE video_filename = :file)
+                SELECT (NOT EXISTS (SELECT 1 FROM course_lessons WHERE video_filename = :file)
+                        AND NOT EXISTS (SELECT 1 FROM videos WHERE filename = :file AND mentor_id IS NOT NULL))
                     OR EXISTS (SELECT 1 FROM mentors WHERE intro_video = :file AND is_published)
                     OR EXISTS (SELECT 1 FROM course_lessons l JOIN courses c ON c.id = l.course_id
                                WHERE l.video_filename = :file AND l.is_preview AND c.is_published)
@@ -50,6 +61,9 @@ public class AccessService {
                                WHERE l.video_filename = :file AND o.user_id = :user AND o.status = 'PAID')
                     OR EXISTS (SELECT 1 FROM course_lessons l JOIN courses c ON c.id = l.course_id JOIN mentors m ON m.id = c.mentor_id
                                WHERE l.video_filename = :file AND m.user_id = :user)
+                    OR EXISTS (SELECT 1 FROM videos v JOIN mentors m ON m.id = v.mentor_id WHERE v.filename = :file AND m.user_id = :user)
+                    OR EXISTS (SELECT 1 FROM live_replays r JOIN subscriptions s ON s.mentor_id = r.mentor_id
+                               WHERE r.filename = :file AND r.is_published AND s.user_id = :user)
                 """)
                 .bind("file", filename).bind("user", user == null ? -1L : user.id())
                 .map(row -> Boolean.TRUE.equals(row.get(0, Boolean.class))).one();

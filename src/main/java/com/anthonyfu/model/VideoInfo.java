@@ -19,4 +19,5 @@ public class VideoInfo {
     private String releaseDate;
     private String videoUrl;
     private long sizeBytes;
+    private Long mentorId;   // 上傳的專家；null 代表管理員上傳
 }

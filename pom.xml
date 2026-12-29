@@ -209,6 +209,22 @@
 										<include>com.anthonyfu.service.MembershipService</include>
 										<include>com.anthonyfu.service.MarketService</include>
 										<include>com.anthonyfu.service.TwseService</include>
+										<include>com.anthonyfu.service.TpexService</include>
+										<include>com.anthonyfu.service.FinnhubService</include>
+										<include>com.anthonyfu.handler.ChatWebSocketHandler</include>
+										<include>com.anthonyfu.common.TaiwanMarketFormat</include>
+										<include>com.anthonyfu.service.ScheduleService</include>
+										<include>com.anthonyfu.service.ReplayService</include>
+										<include>com.anthonyfu.service.WatchlistService</include>
+										<include>com.anthonyfu.service.PriceAlertService</include>
+										<include>com.anthonyfu.service.LearningService</include>
+										<include>com.anthonyfu.service.FundamentalsService</include>
+										<include>com.anthonyfu.service.MentorScopeService</include>
+										<include>com.anthonyfu.common.TechnicalIndicators</include>
+										<include>com.anthonyfu.controller.admin.AdminCourseController</include>
+										<include>com.anthonyfu.controller.admin.AdminScheduleController</include>
+										<include>com.anthonyfu.controller.admin.AdminReplayController</include>
+										<include>com.anthonyfu.controller.admin.AdminProfileController</include>
 										<include>com.anthonyfu.service.StockService</include>
 										<include>com.anthonyfu.service.StockPriceService</include>
 										<include>com.anthonyfu.service.StockQuoteService</include>

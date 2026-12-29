@@ -4,6 +4,7 @@ import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 import java.net.URI;
 import java.time.Duration;
@@ -72,8 +73,9 @@ public class SecurityConfig {
                 .authorizeExchange(auth -> auth
                         // 後台
                         .pathMatchers("/admin/login", "/admin/assets/**").permitAll()
-                        // 專家可以登入後台，但只能開直播與修改自己的密碼
-                        .pathMatchers("/admin", "/admin/broadcast/**", "/admin/password", "/admin/logout").hasAnyRole("MENTOR", "ADMIN")
+                        // 專家可以開直播並管理自己的內容；能不能動某一筆資料由 MentorScopeService 檢查
+                        .pathMatchers("/admin", "/admin/broadcast/**", "/admin/password", "/admin/logout", "/admin/profile", "/admin/schedules/**",
+                                "/admin/replays/**", "/admin/courses/**", "/admin/videos/**", "/video/admin/upload").hasAnyRole("MENTOR", "ADMIN")
                         .pathMatchers("/admin/**", "/video/admin/**", "/video/remote").hasRole("ADMIN")
                         // 直播：開台限專家；畫面與聊天室要登入，是否已訂閱由 AccessService 檢查
                         .pathMatchers(POST, "/rooms").hasAnyRole("MENTOR", "ADMIN")
@@ -81,9 +83,10 @@ public class SecurityConfig {
                         .pathMatchers("/live/*/*", "/ws/chat").authenticated()
                         // 會員
                         .pathMatchers("/auth/**").permitAll()
-                        .pathMatchers("/me").authenticated()
+                        .pathMatchers("/me/**").authenticated()
                         .pathMatchers(POST, "/mentors/*/subscription", "/courses/*/order").authenticated()
-                        .pathMatchers(DELETE, "/mentors/*/subscription").authenticated()
+                        .pathMatchers(DELETE, "/mentors/*/subscription", "/courses/*/review", "/courses/*/lessons/*/completion").authenticated()
+                        .pathMatchers(PUT, "/courses/*/review", "/courses/*/lessons/*/completion").authenticated()
                         // 其他只開放讀取；股票、報價、概念股、匯入的寫入限管理員
                         .pathMatchers(GET, "/**").permitAll()
                         .pathMatchers(HEAD, "/**").permitAll()

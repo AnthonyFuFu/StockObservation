@@ -5,6 +5,7 @@ import static com.anthonyfu.support.StubWebClient.json;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -34,7 +35,7 @@ class TwseServiceTest {
     @Test
     @DisplayName("個股日 K：轉換民國年與千分位，略過沒有成交的日期")
     void getStockCandles_convertsRows() {
-        StepVerifier.create(service(STOCK_DAY).getStockCandles("2330", LocalDate.of(2026, 1, 1))).assertNext(candles -> {
+        StepVerifier.create(service(STOCK_DAY).getStockCandles("2330", YearMonth.of(2026, 1))).assertNext(candles -> {
             long time = LocalDate.of(2026, 1, 2).atStartOfDay(ZoneId.of("Asia/Taipei")).toEpochSecond();
             assertThat(candles).containsExactly(new CandlePoint(time, 1000.0, 1020.0, 995.0, 1010.0, 1234000.0));
         }).verifyComplete();
@@ -45,7 +46,7 @@ class TwseServiceTest {
     void getStockCandles_sendsMonthAndCode() {
         StubWebClient web = new StubWebClient(request -> json(STOCK_DAY));
 
-        new TwseService(web.client).getStockCandles("2330", LocalDate.of(2026, 1, 1)).block();
+        new TwseService(web.client).getStockCandles("2330", YearMonth.of(2026, 1)).block();
 
         assertThat(web.requests.getFirst().url()).hasHost("www.twse.com.tw").hasParameter("date", "20260101").hasParameter("stockNo", "2330");
     }
@@ -66,7 +67,7 @@ class TwseServiceTest {
     @ValueSource(strings = { "{\"stat\":\"很抱歉，沒有符合條件的資料!\"}", "{\"stat\":\"查無資料\",\"fields\":[],\"data\":[]}", "{\"stat\":\"OK\",\"fields\":[\"其他\"],\"data\":[[\"1\"]]}" })
     @DisplayName("沒有資料或欄位不同時為空清單")
     void getCandles_noData_isEmpty(String body) {
-        StepVerifier.create(service(body).getCandles("2330")).expectNext(List.of()).verifyComplete();
+        StepVerifier.create(service(body).getStockCandles("2330")).expectNext(List.of()).verifyComplete();
     }
 
     @Test
@@ -74,7 +75,7 @@ class TwseServiceTest {
     void sourceDown_isHandled() {
         TwseService service = new TwseService(new StubWebClient(request -> error()).client);
 
-        StepVerifier.create(service.getStockCandles("2330", LocalDate.of(2026, 1, 1))).verifyError();
+        StepVerifier.create(service.getStockCandles("2330", YearMonth.of(2026, 1))).verifyError();
         StepVerifier.create(service.getStockCandles("2330")).expectNext(List.of()).verifyComplete();
         StepVerifier.create(service.getTaiexCandles(null)).expectNext(List.of()).verifyComplete();
         StepVerifier.create(service.getMarketInfo()).verifyError();
@@ -90,6 +91,5 @@ class TwseServiceTest {
             assertThat(info.getParsedSuggestions()).hasSize(1);
             assertThat(info.getParsedSuggestions().getFirst().getName()).isEqualTo("台積電");
         }).verifyComplete();
-        assertThat(service.providerKey()).isEqualTo("twse");
     }
 }

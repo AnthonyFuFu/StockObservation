@@ -33,6 +33,18 @@ public class VideoService {
 		return videoRepository.findByFilename(filename).flatMap(this::toVideoInfo);
 	}
 
+	/** 專家可以選用的影片：自己上傳的，加上目前已經在使用的 */
+	public Flux<Video> selectable(Long mentorId, String... inUse) {
+		return videoRepository.findAllByOrderByCategoryAscTitleAsc()
+				.filter(video -> mentorId.equals(video.getMentorId()) || Arrays.asList(inUse).contains(video.getFilename()));
+	}
+
+	/** 專家能不能把影片放進自己的內容；放進去會改變影片的觀看權限，因此不能選別人的影片 */
+	public Mono<Boolean> canUse(String filename, String inUse, Long mentorId) {
+		if (filename == null || filename.isBlank() || filename.equals(inUse)) return Mono.just(true);
+		return videoRepository.findByFilename(filename).map(video -> mentorId.equals(video.getMentorId())).defaultIfEmpty(false);
+	}
+
 	private Mono<VideoInfo> toVideoInfo(Video video) {
 		return resolveSize(video.getFilename()).map(size -> {
 			VideoInfo info = new VideoInfo();
@@ -44,6 +56,7 @@ public class VideoService {
 			info.setReleaseDate(video.getReleaseDate() != null ? video.getReleaseDate().toString() : null);
 			info.setVideoUrl("/api/video/local/" + video.getFilename());
 			info.setSizeBytes(size);
+			info.setMentorId(video.getMentorId());
 			return info;
 		});
 	}

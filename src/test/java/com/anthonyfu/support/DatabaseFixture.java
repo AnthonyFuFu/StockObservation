@@ -16,9 +16,11 @@ public class DatabaseFixture {
     public void clean() {
         run("DELETE FROM orders WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'test\\_%')");
         run("DELETE FROM courses WHERE title LIKE 'test\\_%'");
+        run("DELETE FROM live_replays WHERE title LIKE 'test\\_%'");
+        run("UPDATE videos SET mentor_id = NULL WHERE mentor_id IN (SELECT id FROM mentors WHERE name LIKE 'test\\_%')");
         run("DELETE FROM mentors WHERE name LIKE 'test\\_%'");
         run("DELETE FROM users WHERE username LIKE 'test\\_%'");
-        run("DELETE FROM videos WHERE filename LIKE 'test\\_%'");
+        run("DELETE FROM videos WHERE filename LIKE 'test\\_%' OR filename LIKE '%\\_replay-test-%'");
     }
 
     public LoginUser user(String name, String role) {
@@ -38,9 +40,23 @@ public class DatabaseFixture {
                 + ", " + published + ") RETURNING id");
     }
 
-    public void lesson(Long courseId, String video, boolean preview) {
+    public Long lesson(Long courseId, String video, boolean preview) {
         run("INSERT INTO videos (filename, title) VALUES ('" + video + "', '影片') ON CONFLICT DO NOTHING");
-        run("INSERT INTO course_lessons (course_id, title, video_filename, is_preview) VALUES (" + courseId + ", '單元', '" + video + "', " + preview + ")");
+        return insert("INSERT INTO course_lessons (course_id, title, video_filename, is_preview) VALUES (" + courseId + ", '單元', '" + video + "', " + preview + ") RETURNING id");
+    }
+
+    public void video(String filename, Long mentorId) {
+        run("INSERT INTO videos (filename, title, mentor_id) VALUES ('" + filename + "', '影片', " + mentorId + ")");
+    }
+
+    public Long replay(String title, String filename, Long mentorId, boolean published) {
+        video(filename, mentorId);
+        return insert("INSERT INTO live_replays (mentor_id, title, filename, started_at, duration_seconds, is_published) VALUES (" + mentorId + ", '" + title
+                + "', '" + filename + "', CURRENT_TIMESTAMP, 90, " + published + ") RETURNING id");
+    }
+
+    public void paidOrder(LoginUser user, Long courseId) {
+        run("INSERT INTO orders (user_id, course_id, price, status) VALUES (" + user.id() + ", " + courseId + ", 100, 'PAID')");
     }
 
     private void run(String sql) {

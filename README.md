@@ -34,10 +34,15 @@
 | 👤 | **專家與訂閱** | 介紹影片、資歷與專長；訂閱後才能觀看該專家的直播與聊天室 |
 | 🎓 | **付費課程** | 課程單元可設定試看；下單後由管理員確認收款，才會開通影片（目前沒有串接線上金流） |
 | 🛠️ | **管理後台** | 營運總覽、訂單、會員、專家、課程、影片、股票資料與即時直播監看 |
+| 🧑‍🏫 | **專家自助後台** | 專家自己管理介紹、課程、影片、預告與回放，只能動自己的內容；課程上架由管理員決定 |
+| 📐 | **技術指標與基本面** | 均線、RSI、KD、MACD、布林通道由日 K 計算；本益比、財報、營收與股利來自證交所與櫃買中心的公開資料（上櫃沒有股利） |
+| 🔔 | **自選股與到價提醒** | 登入後存在帳號，換裝置也看得到；每 30 分鐘以最近的收盤價比對，達到時在頁首通知 |
+| 📈 | **課程進度與評價** | 影片看完自動標記，下次從沒看完的單元開始；付款開通的學員可以評分與留言 |
 | 🏷️ | **概念股分類** | AI、半導體等分類與股票的多對多關聯，可雙向查詢 |
 | 📥 | **一鍵匯入全台股** | 從 TWSE 開放資料匯入上市 + 上櫃全部股票基本資料（約 30 ~ 60 秒） |
 | 🔴 | **瀏覽器直播** | 不用裝 OBS：瀏覽器分享**螢幕或鏡頭**，以 **WebRTC（WHIP）** 推流到 MediaMTX；也支援 OBS / FFmpeg 以 RTMP 推流 |
 | 📺 | **直播觀看** | 後端代理 HLS（`.m3u8` + 分段檔），前端以 hls.js 播放；直播間管理（開台 / 列表 / 關台） |
+| 📅 | **直播預告與回放** | 預告顯示在首頁、直播與專家頁；直播結束後自動取回 MediaMTX 的錄影，開放給訂閱者 |
 | 💬 | **直播聊天室** | WebSocket 依房間分組廣播，並統計即時觀看人數 |
 | 🎬 | **影片點播** | 支援 HTTP **Range** 請求（可拖曳進度條），本地檔案與遠端 URL 皆可串流；後台上傳、刪除影片 |
 | ⚡ | **即時報價推播** | `/ws/quotes` 每秒推送報價（目前為模擬資料） |
@@ -54,7 +59,7 @@
 | **WebClient** | 非阻塞呼叫 Finnhub、TWSE API，以及代理遠端影片的 Range 請求 |
 | **多房間聊天室** | 每個房間一個 `Sinks.Many`（multicast），最後一人離開時自動移除房間 |
 | **Range 串流** | 自寫 `RangeRequest` 解析 `Range` 標頭，回傳 `206 Partial Content` 與 `Content-Range` |
-| **策略模式** | `StockCandleProvider` 介面由 `TwseService`、`FinnhubService` 實作，K 線來源可抽換 |
+| **策略模式** | `MarketService` 依股票選擇加權指數、上市（`TwseService`）或上櫃（`TpexService`）的 `StockCandleProvider`，快取與合併月份的流程共用 |
 | **AOP 日誌** | `LoggingAspect` 以 `@Around` 記錄所有 Service 方法的執行耗時 |
 | **統一例外處理** | `GlobalExceptionHandler` 將參數錯誤、查無資料、資料衝突轉成一致的錯誤格式與狀態碼 |
 | **日誌分流** | Console 只顯示 `INFO`；SQL 與方法耗時等 `DEBUG` 寫入 `logs/stock-observation.log` |
@@ -115,8 +120,12 @@ sequenceDiagram
 | `/auth/me`、`/auth/register`、`/auth/login`、`/auth/logout` | 登入狀態、註冊、登入、登出 |
 | `/mentors`、`/mentors/{id}`、`/mentors/{id}/subscription` | 專家列表、介紹、訂閱（POST）與取消（DELETE） |
 | `/courses`、`/courses/{id}`、`/courses/{id}/order` | 課程列表、內容、下單（POST） |
-| `/me` | 我的訂閱與訂單 |
+| `/courses/{id}/lessons/{lessonId}/completion`、`/courses/{id}/reviews`、`/courses/{id}/review` | 標記單元完成（PUT／DELETE）、評價列表、自己的評價（PUT／DELETE） |
+| `/me` | 我的訂閱、訂單與課程進度 |
+| `/me/watchlist`、`/me/watchlist/{symbol}` | 自選股：查詢、加入（PUT）、移除（DELETE） |
+| `/me/alerts`、`/me/alerts/{id}`、`/me/alerts/read` | 到價提醒：查詢、新增（POST）、刪除（DELETE）、標記已讀（POST） |
 | `/market/overview`、`/market/stocks`、`/market/candles/{symbol}` | 市場概況與產業、看盤列表、日 K（有快取） |
+| `/market/indicators/{symbol}`、`/market/fundamentals/{symbol}` | 技術指標、基本面 |
 
 寫入動作要在 `X-XSRF-TOKEN` 標頭帶上 `XSRF-TOKEN` Cookie 的值；股票、報價、概念股與匯入的寫入限管理員。
 
@@ -129,6 +138,8 @@ sequenceDiagram
 |------------|------|------|
 | `LiveRoomController` | `/rooms` | 開台、直播間列表、查詢、關台 |
 | `LiveStreamController` | `/live/{roomId}/index.m3u8` | 代理 MediaMTX 的 HLS 播放清單與分段 |
+| `ScheduleController` | `/schedules` | 即將開播的預告，可加 `?mentorId=` |
+| `ReplayController` | `/replays`、`/replays/{id}` | 直播回放；影片網址只給訂閱者 |
 | `VideoController` | `/video/list`、`/video/info/{file}` | 影片清單與中繼資料 |
 | `VideoStreamController` | `/video/local/{file}`、`/video/remote?url=` | Range 串流本地 / 遠端影片（課程影片需購買；遠端限管理員） |
 | `VideoAdminController` | `/video/admin` | 上傳（multipart）、刪除影片 |
@@ -173,6 +184,7 @@ psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
 | `AdminAccountInitializer` 的 `admin` | 展示用的超級帳號，啟動時自動建立，密碼寫在程式裡；正式開放使用前要刪掉程式與資料庫裡的帳號 |
 | `app.mediamtx.hls-url` | MediaMTX 的 HLS 位址，預設 `http://localhost:8888` |
 | `app.mediamtx.webrtc-url` | MediaMTX 的 WebRTC（WHIP）位址，預設 `http://localhost:8889` |
+| `app.mediamtx.playback-url` | MediaMTX 取回錄影的位址，預設 `http://localhost:9996` |
 
 ### 3. 啟動
 
@@ -201,7 +213,16 @@ psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
    INF [WebRTC] listener opened on :8889   # WebRTC 推流 / 低延遲播放
    ```
 
-   直接用預設設定啟動即可。網頁的推流與觀看都由後端轉送給 MediaMTX，不必另外設定網址。
+   直播用預設設定即可。網頁的推流與觀看都由後端轉送給 MediaMTX，不必另外設定網址。
+
+   要保留**回放**時，啟動前在 `mediamtx.yml` 開啟錄影（沒有開啟時直播仍然正常，只是不會產生回放）：
+
+   ```yaml
+   playback: yes
+   pathDefaults:
+     record: yes
+     recordSegmentDuration: 12h   # 一場直播存成一個檔案
+   ```
 
 2. **推流**（擇一）
 
@@ -222,7 +243,7 @@ http://localhost:8080/api/video/local/sample.mp4
 
 ## 🧪 測試與覆蓋率
 
-使用 JUnit 5、Mockito、AssertJ、WebTestClient 與 StepVerifier。大部分測試不需要資料庫；`MembershipServiceTest`、`SecurityConfigTest` 與 `StockObservationApplicationTests` 需要已載入 `stockdb.sql` 的 PostgreSQL，測試資料會在結束後清除。
+使用 JUnit 5、Mockito、AssertJ、WebTestClient 與 StepVerifier。大部分測試不需要資料庫；標示 `@DataR2dbcTest` 或 `@SpringBootTest` 的測試（權限、訂閱、回放、提醒、課程進度與專家自助後台）需要已載入 `stockdb.sql` 的 PostgreSQL，測試資料會在結束後清除。
 
 ```bash
 ./mvnw verify

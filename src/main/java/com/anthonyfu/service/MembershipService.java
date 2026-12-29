@@ -1,11 +1,13 @@
 package com.anthonyfu.service;
 
+import io.r2dbc.spi.Readable;
 import java.util.NoSuchElementException;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Service;
 
+import com.anthonyfu.model.OrderStatus;
 import com.anthonyfu.model.view.OrderView;
 import com.anthonyfu.security.LoginUser;
 
@@ -46,20 +48,20 @@ public class MembershipService {
     }
 
     /** 下單並回傳訂單狀態；免費課程直接開通，已經有訂單時回傳原本的狀態 */
-    public Mono<String> order(LoginUser user, Long courseId) {
+    public Mono<OrderStatus> order(LoginUser user, Long courseId) {
         return catalogService.publishedCourse(courseId)
                 .switchIfEmpty(Mono.error(new NoSuchElementException("找不到這門課程")))
                 .flatMap(course -> db.sql("INSERT INTO orders (user_id, course_id, price, status) VALUES (:user, :course, :price, :status) RETURNING status")
                         .bind("user", user.id()).bind("course", courseId).bind("price", course.price())
-                        .bind("status", course.price() == 0 ? "PAID" : "PENDING")
-                        .map(row -> row.get(0, String.class)).one())
+                        .bind("status", (course.price() == 0 ? OrderStatus.PAID : OrderStatus.PENDING).name())
+                        .map(MembershipService::toStatus).one())
                 .onErrorResume(DuplicateKeyException.class, e -> orderStatus(user, courseId));
     }
 
     /** 有效訂單的狀態；沒有訂單或已取消時為空 */
-    public Mono<String> orderStatus(LoginUser user, Long courseId) {
+    public Mono<OrderStatus> orderStatus(LoginUser user, Long courseId) {
         return db.sql("SELECT status FROM orders WHERE user_id = :user AND course_id = :course AND status <> 'CANCELLED'")
-                .bind("user", user.id()).bind("course", courseId).map(row -> row.get(0, String.class)).one();
+                .bind("user", user.id()).bind("course", courseId).map(MembershipService::toStatus).one();
     }
 
     public Flux<OrderView> ordersOf(LoginUser user) {
@@ -67,16 +69,20 @@ public class MembershipService {
                 .mapProperties(OrderView.class).all();
     }
 
-    /** status 為空字串時列出全部 */
-    public Flux<OrderView> orders(String status, int limit) {
+    /** status 為 null 時列出全部 */
+    public Flux<OrderView> orders(OrderStatus status, int limit) {
         return db.sql(ORDERS + "WHERE :status = '' OR o.status = :status ORDER BY o.id DESC LIMIT :limit")
-                .bind("status", status).bind("limit", limit).mapProperties(OrderView.class).all();
+                .bind("status", status == null ? "" : status.name()).bind("limit", limit).mapProperties(OrderView.class).all();
     }
 
     /** 確認收款或取消，只能處理還在等待付款的訂單；回傳是否有處理到 */
     public Mono<Boolean> handle(Long orderId, boolean paid, LoginUser admin) {
         return db.sql("UPDATE orders SET status = :status, handled_at = CURRENT_TIMESTAMP, handled_by = :admin WHERE id = :id AND status = 'PENDING'")
-                .bind("status", paid ? "PAID" : "CANCELLED").bind("admin", admin.id()).bind("id", orderId)
+                .bind("status", (paid ? OrderStatus.PAID : OrderStatus.CANCELLED).name()).bind("admin", admin.id()).bind("id", orderId)
                 .fetch().rowsUpdated().map(rows -> rows > 0);
+    }
+
+    private static OrderStatus toStatus(Readable row) {
+        return OrderStatus.valueOf(row.get(0, String.class));
     }
 }

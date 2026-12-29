@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,19 +38,25 @@ public class VideoStreamService {
 	 * 串流本地影片，支援 Range 請求（瀏覽器拖曳進度條）
 	 */
 	public Mono<ResponseEntity<Object>> streamLocal(String filename, String rangeHeader) {
-		return loadResource(filename).map(resource -> {
+		return loadResource(filename).flatMap(resource -> {
 			// 沒有 Range 時整份以串流送出，不把整部影片讀進記憶體
 			if (rangeHeader == null) {
-				return ResponseEntity.ok().contentType(MediaTypeResolver.resolve(filename)).body((Object) resource);
+				return Mono.just(ResponseEntity.ok().contentType(MediaTypeResolver.resolve(filename)).body((Object) resource));
 			}
-			long fileSize = getContentLength(resource);
-			RangeRequest range = RangeRequest.of(rangeHeader, fileSize);
-			byte[] data = readBytes(resource, range.start(), range.end());
+			// 讀檔會等待磁碟，移到專用的執行緒，不佔用處理請求的執行緒
+			return Mono.fromCallable(() -> readRange(resource, filename, rangeHeader)).subscribeOn(Schedulers.boundedElastic());
+		});
+	}
 
+	private static ResponseEntity<Object> readRange(Resource resource, String filename, String rangeHeader) throws IOException {
+		RangeRequest range = RangeRequest.of(rangeHeader, resource.contentLength());
+		try (InputStream is = resource.getInputStream()) {
+			is.skipNBytes(range.start());
+			byte[] data = is.readNBytes((int) range.contentLength());
 			return ResponseEntity.status(range.status()).contentType(MediaTypeResolver.resolve(filename))
 					.header("Accept-Ranges", "bytes").header("Content-Range", range.contentRangeHeader(data.length))
 					.contentLength(data.length).body((Object) data);
-		});
+		}
 	}
 
 	// ========================================
@@ -76,32 +83,6 @@ public class VideoStreamService {
 	private Mono<Resource> loadResource(String filename) {
 		return videoStorageService.resolve(filename)
 				.switchIfEmpty(Mono.error(new NoSuchElementException("影片不存在: " + filename)));
-	}
-
-
-	private long getContentLength(Resource resource) {
-		try {
-			return resource.contentLength();
-		} catch (IOException e) {
-			throw new RuntimeException("無法取得檔案大小", e);
-		}
-	}
-
-	private byte[] readBytes(Resource resource, long start, long end) {
-		try (InputStream is = resource.getInputStream()) {
-			int length = (int) (end - start + 1);
-			byte[] buffer = new byte[length];
-			is.skip(start);
-			int bytesRead = is.read(buffer, 0, length);
-			if (bytesRead < length) {
-				byte[] trimmed = new byte[Math.max(bytesRead, 0)];
-				System.arraycopy(buffer, 0, trimmed, 0, trimmed.length);
-				return trimmed;
-			}
-			return buffer;
-		} catch (IOException e) {
-			throw new RuntimeException("讀取影片失敗", e);
-		}
 	}
 
 	// ========================================

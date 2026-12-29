@@ -18,7 +18,7 @@
                 <tbody><tr th:each="o : ${orders}">
                     <td th:text="${o.courseTitle()}"></td><td th:text="${o.displayName() ?: o.username()}"></td>
                     <td class="num" th:text="${#numbers.formatInteger(o.price(), 1, 'COMMA')}"></td>
-                    <td><span class="tag" th:classappend="${'is-' + #strings.toLowerCase(o.status())}" th:text="${o.status() == 'PAID' ? '已付款' : (o.status() == 'PENDING' ? '待付款' : '已取消')}"></span></td>
+                    <td><span class="tag" th:classappend="${'is-' + #strings.toLowerCase(o.status().name())}" th:text="${o.status().label()}"></span></td>
                 </tr></tbody>
             </table></div>
         </section>

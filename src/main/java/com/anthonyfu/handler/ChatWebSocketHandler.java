@@ -10,7 +10,9 @@ import org.springframework.web.reactive.socket.CloseStatus;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.WebSocketMessage;
 import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.util.UriComponentsBuilder;
 import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.BufferOverflowStrategy;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -18,7 +20,6 @@ import reactor.core.publisher.Sinks;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -33,11 +34,8 @@ public class ChatWebSocketHandler implements WebSocketHandler {
 
     private final ObjectMapper objectMapper;
 
-    /** 每個直播間的訊息廣播頻道 */
-    private final Map<String, Sinks.Many<String>> roomSinks = new ConcurrentHashMap<>();
-
-    /** 每個直播間的線上人數 */
-    private final Map<String, Integer> viewerCounts = new ConcurrentHashMap<>();
+    /** 有人在線上的聊天室；最後一位離開時移除 */
+    private final Map<String, ChatRoom> rooms = new ConcurrentHashMap<>();
 
     private final LiveRoomService liveRoomService;
     private final AccessService accessService;
@@ -50,49 +48,64 @@ public class ChatWebSocketHandler implements WebSocketHandler {
         return session.getHandshakeInfo().getPrincipal()
                 .ofType(Authentication.class)
                 .map(authentication -> (LoginUser) authentication.getPrincipal())
-                .filterWhen(user -> liveRoomService.getRoom(roomId).flatMap(room -> accessService.canWatchLive(user, room))
-                        .onErrorReturn(NoSuchElementException.class, false))
+                .filterWhen(user -> liveRoomService.findRoom(roomId).flatMap(room -> accessService.canWatchLive(user, room))
+                        .defaultIfEmpty(false))
                 .map(LoginUser::displayName)
                 .defaultIfEmpty("")
                 .flatMap(name -> name.isEmpty() ? session.close(CloseStatus.POLICY_VIOLATION) : join(session, roomId, name));
     }
 
     private Mono<Void> join(WebSocketSession session, String roomId, String name) {
-        // 取得或建立該房間的廣播頻道
-        Sinks.Many<String> sink = roomSinks.computeIfAbsent(roomId,
-                k -> Sinks.many().multicast().onBackpressureBuffer(256, false));
-
-        // 觀眾人數 +1
-        viewerCounts.merge(roomId, 1, Integer::sum);
-
-        // 接收觀眾發送的訊息 → 廣播給該房間所有人
+        ChatRoom room = enter(roomId);
         Mono<Void> input = session.receive()
                 .map(WebSocketMessage::getPayloadAsText)
-                .doOnNext(msg -> sink.tryEmitNext(formatMessage(name, msg)))
+                .doOnNext(text -> room.broadcast(formatMessage(name, text)))
                 .then();
-
-        // 將房間的廣播訊息推送給這位觀眾；任一方向結束就離開房間
-        Mono<Void> output = session.send(sink.asFlux().map(session::textMessage));
-        return Mono.firstWithSignal(input, output).doFinally(signal -> {
-            // 觀眾離線，人數 -1
-            if (viewerCounts.merge(roomId, -1, Integer::sum) <= 0) {
-                viewerCounts.remove(roomId);
-                roomSinks.remove(roomId);
-            }
-        });
+        Mono<Void> output = session.send(room.messages().map(session::textMessage));
+        // 任一方向結束就離開房間
+        return Mono.firstWithSignal(input, output).doFinally(signal -> leave(roomId));
     }
 
     public int getViewerCount(String roomId) {
-        return viewerCounts.getOrDefault(roomId, 0);
+        ChatRoom room = rooms.get(roomId);
+        return room == null ? 0 : room.viewers;
     }
 
-    private String extractRoomId(WebSocketSession session) {
-        String query = session.getHandshakeInfo().getUri().getQuery();
-        if (query != null && query.contains("roomId=")) {
-            String[] parts = query.split("roomId=");
-            return parts.length > 1 ? parts[1].split("&")[0] : "default";
+    // 進出都在 compute 內完成，同時有人進來又有人離開時，人數與頻道才不會錯亂
+    private ChatRoom enter(String roomId) {
+        return rooms.compute(roomId, (id, existing) -> {
+            ChatRoom room = existing == null ? new ChatRoom() : existing;
+            room.viewers++;
+            return room;
+        });
+    }
+
+    private void leave(String roomId) {
+        rooms.computeIfPresent(roomId, (id, room) -> --room.viewers == 0 ? null : room);
+    }
+
+    private static String extractRoomId(WebSocketSession session) {
+        String roomId = UriComponentsBuilder.fromUri(session.getHandshakeInfo().getUri()).build().getQueryParams().getFirst("roomId");
+        return roomId == null ? "" : roomId;
+    }
+
+    /** 一個直播間的廣播頻道與線上人數 */
+    private static final class ChatRoom {
+
+        private static final int BUFFER = 256;
+
+        private final Sinks.Many<String> sink = Sinks.many().multicast().onBackpressureBuffer(BUFFER, false);
+        private volatile int viewers;
+
+        /** 同一時間只能有一個人寫入，否則同時送出的訊息會遺失 */
+        synchronized void broadcast(String message) {
+            sink.tryEmitNext(message);
         }
-        return "default";
+
+        /** 網路較慢的觀眾只會漏掉自己的舊訊息，不影響其他人 */
+        Flux<String> messages() {
+            return sink.asFlux().onBackpressureBuffer(BUFFER, BufferOverflowStrategy.DROP_OLDEST);
+        }
     }
 
     /** 名稱使用登入的帳號，不採用前端送來的值 */

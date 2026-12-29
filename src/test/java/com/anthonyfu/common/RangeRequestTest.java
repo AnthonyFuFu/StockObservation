@@ -15,7 +15,7 @@ class RangeRequestTest {
     private static final long MB = 1024 * 1024;
 
     @ParameterizedTest(name = "{0}（檔案 {1} 位元組）→ {2}-{3}")
-    @CsvSource({ "bytes=0-99, 1000, 0, 99", "bytes=500-, 1000, 500, 999", "bytes=0-5000, 1000, 0, 999", "bytes=999-, 1000, 999, 999" })
+    @CsvSource({ "bytes=0-99, 1000, 0, 99", "bytes=500-, 1000, 500, 999", "bytes=0-5000, 1000, 0, 999", "bytes=999-, 1000, 999, 999", "bytes=-300, 1000, 700, 999", "bytes=-5000, 1000, 0, 999" })
     @DisplayName("解析起訖位置，結尾不超過檔案長度")
     void of_validRange_isParsed(String header, long size, long start, long end) {
         RangeRequest range = RangeRequest.of(header, size);

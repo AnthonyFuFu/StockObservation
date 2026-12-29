@@ -30,9 +30,17 @@
             </a>
         </div>
     </section>
-    <section class="section wrap"><div class="section-head"><h2>今日焦點</h2><a class="more" href="/api/stock/index.html">完整行情</a></div><div class="movers" id="movers"></div></section>
-    <section class="section wrap"><div class="section-head"><h2>專家</h2><a class="more" href="/api/mentor/index.html">所有專家</a></div><div id="mentors"></div></section>
-    <section class="section wrap"><div class="section-head"><h2>課程</h2><a class="more" href="/api/course/index.html">所有課程</a></div><div id="courses"></div></section>
+    <section class="section wrap" id="live" hidden><div class="section-head"><h2>正在直播</h2><a class="more" href="/api/live/index.html">所有直播</a></div><div class="rooms" id="rooms"></div></section>
+    <section class="section wrap" id="upcoming" hidden><div class="section-head"><h2>即將開播</h2><a class="more" href="/api/live/index.html">直播與回放</a></div><div class="rooms" id="schedules"></div></section>
+    <section class="section wrap"><div class="section-head"><h2>今日焦點</h2><a class="more" href="/api/stock/index.html">完整行情</a></div><div class="movers loads" id="movers"></div></section>
+    <section class="section wrap"><div class="section-head"><h2>怎麼開始看直播</h2></div>
+        <ol class="steps">
+            <li><h3>認識專家</h3><p>先看介紹影片、資歷與專長，找到適合自己的老師。</p></li>
+            <li><h3>免費訂閱</h3><p>登入後按下訂閱就完成，隨時可以取消。</p></li>
+            <li><h3>進入直播間</h3><p>專家開播時直接觀看，並在聊天室發問。</p></li>
+        </ol></section>
+    <section class="section wrap"><div class="section-head"><h2>專家</h2><a class="more" href="/api/mentor/index.html">所有專家</a></div><div class="loads" id="mentors"></div></section>
+    <section class="section wrap"><div class="section-head"><h2>課程</h2><a class="more" href="/api/course/index.html">所有課程</a></div><div class="loads" id="courses"></div></section>
 </main>
 <footer class="site-foot"></footer>
 </body>

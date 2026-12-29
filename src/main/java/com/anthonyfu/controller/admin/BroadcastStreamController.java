@@ -1,7 +1,5 @@
 package com.anthonyfu.controller.admin;
 
-import java.util.NoSuchElementException;
-
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.anthonyfu.model.LiveRoom;
 import com.anthonyfu.security.LoginUser;
 import com.anthonyfu.service.LiveRoomService;
 import com.anthonyfu.service.LiveStreamService;
@@ -34,9 +33,9 @@ public class BroadcastStreamController {
     /** 開始推流；直播中的房間只有原本的開台者可以重新連線 */
     @PostMapping
     public Mono<ResponseEntity<String>> start(@PathVariable String roomId, @RequestBody String sdp, @AuthenticationPrincipal LoginUser user) {
-        requireValid(roomId, "[A-Za-z0-9_-]{3,40}");
-        return liveRoomService.getRoom(roomId).map(room -> room.ownerId().equals(user.id()))
-                .onErrorReturn(NoSuchElementException.class, true) // 推流成功後才會建立房間
+        requireValid(roomId, LiveRoom.ID_PATTERN);
+        return liveRoomService.findRoom(roomId).map(room -> room.ownerId().equals(user.id()))
+                .defaultIfEmpty(true) // 推流成功後才會建立房間
                 .flatMap(allowed -> allowed ? liveStreamService.startPublish(roomId, sdp)
                         : Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "這個房間正在直播")));
     }
@@ -53,7 +52,7 @@ public class BroadcastStreamController {
 
     /** session 是 MediaMTX 產生的隨機代號，只有推流的瀏覽器知道 */
     private Mono<ResponseEntity<String>> update(HttpMethod method, String roomId, String session, String body) {
-        requireValid(roomId, "[A-Za-z0-9_-]{3,40}");
+        requireValid(roomId, LiveRoom.ID_PATTERN);
         requireValid(session, "[A-Za-z0-9-]+");
         return liveStreamService.updatePublish(method, roomId, session, body);
     }

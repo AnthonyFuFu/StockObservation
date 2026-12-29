@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('直播預告', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body">
+    <p class="notice is-error" th:if="${#lists.isEmpty(mentors)}"><th:block th:if="${me.isAdmin()}">還沒有專家，請先到<a th:href="@{/admin/mentors}">專家</a>新增。</th:block><th:block th:unless="${me.isAdmin()}">這個帳號還沒有連結專家，請聯絡管理員。</th:block></p>
+    <section class="panel" th:unless="${#lists.isEmpty(mentors)}">
+        <div class="panel-head"><h2>新增預告</h2></div>
+        <form th:action="@{/admin/schedules}" method="post" class="lesson is-new">
+            <label th:if="${me.isAdmin()}">專家<select name="mentorId" required><option value="">請選擇</option><option th:each="m : ${mentors}" th:value="${m.id()}" th:text="${m.name()}"></option></select></label>
+            <input type="hidden" name="mentorId" th:unless="${me.isAdmin()}" th:value="${mentors[0].id()}">
+            <label>開播時間（台北）<input type="datetime-local" name="startsAt" required></label>
+            <label class="grow">標題<input name="title" maxlength="100" required placeholder="例如：盤後重點整理"></label>
+            <label class="grow">說明<input name="description" maxlength="300" placeholder="這場直播會談什麼"></label>
+            <span class="lesson-actions"><button type="submit" class="button button-small button-primary">新增</button></span>
+        </form>
+    </section>
+    <section class="panel">
+        <div class="panel-head"><h2>預告列表</h2></div>
+        <p class="note">前台會顯示還沒開始的預告，開播時間過一小時後自動移除。</p>
+        <p class="empty" th:if="${#lists.isEmpty(schedules)}">還沒有預告</p>
+        <form th:each="s : ${schedules}" th:action="@{/admin/schedules}" method="post" class="lesson">
+            <input type="hidden" name="id" th:value="${s.id()}">
+            <p class="lesson-head"><b th:text="${s.mentorName()}"></b><span class="tag" th:classappend="${s.isPast()} ? '' : 'is-paid'" th:text="${s.isPast()} ? '已經過了' : '即將開播'"></span></p>
+            <label>開播時間（台北）<input type="datetime-local" name="startsAt" th:value="${#temporals.format(s.localStart(), 'yyyy-MM-dd''T''HH:mm')}" required></label>
+            <label class="grow">標題<input name="title" th:value="${s.title()}" maxlength="100" required></label>
+            <label class="grow">說明<input name="description" th:value="${s.description()}" maxlength="300"></label>
+            <span class="lesson-actions"><button type="submit" class="button button-small">儲存</button><a class="button button-small" th:unless="${me.isAdmin()}" th:href="@{/admin/broadcast(title=${s.title()})}">開播</a><button type="submit" class="button button-small button-danger" th:formaction="@{/admin/schedules/{id}/delete(id=${s.id()})}" formnovalidate th:data-confirm="${'要刪除預告「' + s.title() + '」嗎？'}">刪除</button></span>
+        </form>
+    </section>
+</div>
+</body>
+</html>

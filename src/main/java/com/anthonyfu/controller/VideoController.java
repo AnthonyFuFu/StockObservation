@@ -25,10 +25,10 @@ public class VideoController {
 	private final VideoService videoService;
 	private final AccessService accessService;
 
-	/** 取得可以觀看的影片清單，不含未購買的課程影片（標題、簡介、分類、播放連結等） */
+	/** 免費影片清單，不含未購買的課程影片，以及專家自己上傳的影片與回放（標題、簡介、分類、播放連結等） */
 	@GetMapping("/list")
 	public Flux<VideoInfo> list(@AuthenticationPrincipal LoginUser user) {
-		return videoService.listVideos().filterWhen(video -> accessService.canWatchVideo(user, video.getFilename()));
+		return videoService.listVideos().filter(video -> video.getMentorId() == null).filterWhen(video -> accessService.canWatchVideo(user, video.getFilename()));
 	}
 
 	/** 取得單一影片的詳細資訊 */

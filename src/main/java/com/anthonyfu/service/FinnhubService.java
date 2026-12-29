@@ -3,8 +3,6 @@ package com.anthonyfu.service;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -23,81 +21,46 @@ import reactor.core.publisher.Mono;
 
 @Slf4j
 @Service
-public class FinnhubService implements StockCandleProvider {
+public class FinnhubService {
+
+    private static final List<String> US_INDEX_ETFS = List.of("SPY", "QQQ", "DIA");
 
     private final WebClient webClient;
 
-    @Value("${finnhub.api-key}")
-    private String apiKey;
-
-    public FinnhubService(WebClient webClient) {
+    /** 金鑰放在標頭而不是網址，錯誤訊息與 log 才不會帶到金鑰 */
+    public FinnhubService(WebClient webClient, @Value("${finnhub.api-key}") String apiKey) {
         this.webClient = webClient.mutate()
                 .baseUrl("https://finnhub.io/api/v1")
+                .defaultHeader("X-Finnhub-Token", apiKey)
                 .build();
     }
 
-    @Override
-    public String providerKey() {
-        return "finnhub";
-    }
-
-    @Override
-    public Mono<List<CandlePoint>> getCandles(String symbol) {
-        return getCandles(symbol, "D", 90);
-    }
-
     public Mono<FinnhubQuote> getQuote(String symbol) {
-        return webClient.get()
-                .uri(uri -> uri.path("/quote")
-                        .queryParam("symbol", symbol)
-                        .queryParam("token", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(FinnhubQuote.class)
-                .onErrorResume(e -> {
-                    log.error("Finnhub quote error [{}]", symbol, e);
-                    return Mono.empty();
-                });
-    }
-
-    public Mono<List<CandlePoint>> getCandles(String symbol, String resolution, int days) {
-        long to = Instant.now().getEpochSecond();
-        long from = Instant.now().minus(days, ChronoUnit.DAYS).getEpochSecond();
-
-        return webClient.get()
-                .uri(uri -> uri.path("/stock/candle")
-                        .queryParam("symbol", symbol)
-                        .queryParam("resolution", resolution)
-                        .queryParam("from", from)
-                        .queryParam("to", to)
-                        .queryParam("token", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(FinnhubCandle.class)
-                .map(this::toCandlePoints)
-                .onErrorResume(e -> {
-                    log.error("Finnhub candle error [{}]", symbol, e);
-                    return Mono.just(Collections.emptyList());
-                });
+        return get(FinnhubQuote.class, "/quote?symbol={symbol}", symbol);
     }
 
     public Mono<FinnhubProfile> getProfile(String symbol) {
-        return webClient.get()
-                .uri(uri -> uri.path("/stock/profile2")
-                        .queryParam("symbol", symbol)
-                        .queryParam("token", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(FinnhubProfile.class)
-                .onErrorResume(e -> {
-                    log.error("Finnhub profile error [{}]", symbol, e);
-                    return Mono.empty();
-                });
+        return get(FinnhubProfile.class, "/stock/profile2?symbol={symbol}", symbol);
+    }
+
+    public Mono<List<CandlePoint>> getCandles(String symbol, String resolution, int days) {
+        Instant now = Instant.now();
+        return get(FinnhubCandle.class, "/stock/candle?symbol={symbol}&resolution={resolution}&from={from}&to={to}",
+                symbol, resolution, now.minus(days, ChronoUnit.DAYS).getEpochSecond(), now.getEpochSecond())
+                .map(this::toCandlePoints)
+                .defaultIfEmpty(List.of());
+    }
+
+    /** 查詢失敗時記錄原因並回傳空的結果，畫面會顯示沒有資料 */
+    private <T> Mono<T> get(Class<T> type, String uri, Object... parameters) {
+        return webClient.get().uri(uri, parameters).retrieve().bodyToMono(type).onErrorResume(e -> {
+            log.error("Finnhub {} {} 查詢失敗", type.getSimpleName(), parameters[0], e);
+            return Mono.empty();
+        });
     }
 
     public Mono<Map<String, FinnhubQuote>> getUsMarket() {
-        List<String> symbols = Arrays.asList("SPY", "QQQ", "DIA");
-        return Flux.fromIterable(symbols)
+        return Flux.fromIterable(US_INDEX_ETFS)
                 .flatMap(sym -> getQuote(sym)
                         .defaultIfEmpty(new FinnhubQuote())
                         .map(q -> Map.entry(sym, q)))

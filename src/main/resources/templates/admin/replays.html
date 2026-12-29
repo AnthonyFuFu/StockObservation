@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page('直播回放', ~{:: .page-actions}, ~{:: .page-body})}">
+<body>
+<div class="page-actions"></div>
+<div class="page-body">
+    <section class="panel">
+        <p class="note">開直播時勾選「保留回放」，結束後會自動出現在這裡，影片較長時需要等幾分鐘。訂閱的會員可以觀看。</p>
+        <p class="empty" th:if="${#lists.isEmpty(replays)}">還沒有回放</p>
+        <form th:each="r : ${replays}" th:action="@{/admin/replays/{id}(id=${r.id()})}" method="post" class="lesson">
+            <p class="lesson-head"><b th:text="${r.mentorName()}"></b><span class="note" th:text="${#temporals.format(r.localStart(), 'yyyy/MM/dd HH:mm') + ' 開播，約 ' + r.minutes() + ' 分鐘'}"></span></p>
+            <label class="grow">標題<input name="title" th:value="${r.title()}" maxlength="100" required></label>
+            <label class="inline"><input type="checkbox" name="published" value="true" th:checked="${r.isPublished()}">在前台顯示</label>
+            <span class="lesson-actions"><button type="submit" class="button button-small">儲存</button><a class="button button-small" target="_blank" th:href="${r.videoUrl()}">播放</a><button type="submit" class="button button-small button-danger" th:formaction="@{/admin/replays/{id}/delete(id=${r.id()})}" formnovalidate th:data-confirm="${'要刪除「' + r.title() + '」嗎？影片檔案也會刪除，無法復原。'}">刪除</button></span>
+        </form>
+    </section>
+</div>
+</body>
+</html>

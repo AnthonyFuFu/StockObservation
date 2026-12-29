@@ -1,6 +1,6 @@
 package com.anthonyfu.controller.admin;
 
-import java.util.Set;
+import java.util.Arrays;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ServerWebExchange;
 
+import com.anthonyfu.model.OrderStatus;
 import com.anthonyfu.security.LoginUser;
 import com.anthonyfu.service.MembershipService;
 
@@ -28,8 +29,9 @@ public class AdminOrderController {
 
     @GetMapping
     public String list(@RequestParam(defaultValue = "") String status, Model model) {
-        String filter = Set.of("PENDING", "PAID", "CANCELLED").contains(status) ? status : "";
+        OrderStatus filter = Arrays.stream(OrderStatus.values()).filter(s -> s.name().equals(status)).findFirst().orElse(null);
         model.addAttribute("status", filter);
+        model.addAttribute("statuses", OrderStatus.values());
         model.addAttribute("orders", membershipService.orders(filter, 200));
         return "admin/orders";
     }

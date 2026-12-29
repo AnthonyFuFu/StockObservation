@@ -63,7 +63,7 @@ public class AdminHomeController {
         // Mono、Flux 可以直接放進 Model，畫面產生前會自動取得結果
         model.addAttribute("summary", reportService.summary());
         model.addAttribute("ranking", reportService.mentorRanking(5));
-        model.addAttribute("orders", membershipService.orders("", 6));
+        model.addAttribute("orders", membershipService.orders(null, 6));
         model.addAttribute("rooms", rooms());
         return "admin/home";
     }

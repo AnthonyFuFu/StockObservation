@@ -1,26 +1,39 @@
 package com.anthonyfu.service;
 
+import static com.anthonyfu.common.TaiwanMarketFormat.compactDate;
+import static com.anthonyfu.common.TaiwanMarketFormat.epochSecond;
+import static com.anthonyfu.common.TaiwanMarketFormat.number;
+
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.anthonyfu.model.CandlePoint;
+import com.anthonyfu.model.MarketStock;
 import com.anthonyfu.model.twse.CompanyInfo;
 import com.anthonyfu.model.twse.MarketInfo;
 import com.anthonyfu.model.twse.StockDailyInfo;
 
 import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Slf4j
 @Service
-public class TwseService implements StockCandleProvider {
+public class TwseService {
+
+    public static final String MARKET = "TWSE";
+
+    /** 開放資料在另一個網域，不使用下面的 baseUrl */
+    private static final String DAILY_QUOTES = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL";
 
     private final WebClient webClient;
     
@@ -31,19 +44,18 @@ public class TwseService implements StockCandleProvider {
                 .build();
     }
 
-    @Override
-    public String providerKey() {
-        return "twse";
+    /** 所有上市股票最近一個交易日的收盤行情，略過沒有成交的股票 */
+    public Flux<MarketStock> getDailyQuotes() {
+        return webClient.get().uri(DAILY_QUOTES).retrieve()
+                .bodyToFlux(new ParameterizedTypeReference<Map<String, String>>() { })
+                .mapNotNull(r -> MarketStock.daily(MARKET, compactDate(r.get("Date")), r.get("Code"), r.get("Name"),
+                        number(r.get("OpeningPrice")), number(r.get("HighestPrice")), number(r.get("LowestPrice")), number(r.get("ClosingPrice")),
+                        number(r.get("Change")), number(r.get("TradeVolume"))));
     }
 
-    @Override
-    public Mono<List<CandlePoint>> getCandles(String symbol) {
-        return getStockCandles(symbol);
-    }
-    
     // 獲取個股日成交資訊
     public Mono<StockDailyInfo> getStockDailyInfo(String stockCode) {
-        String formattedDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String formattedDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         
         return webClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -83,9 +95,9 @@ public class TwseService implements StockCandleProvider {
     }
 
     /** 個股指定月份的日 K；失敗時拋出錯誤，由呼叫端決定要不要快取 */
-    public Mono<List<CandlePoint>> getStockCandles(String stockCode, LocalDate month) {
+    public Mono<List<CandlePoint>> getStockCandles(String stockCode, YearMonth month) {
         return webClient.get()
-                .uri("/exchangeReport/STOCK_DAY?response=json&date={date}&stockNo={code}", month.format(DateTimeFormatter.BASIC_ISO_DATE), stockCode)
+                .uri("/exchangeReport/STOCK_DAY?response=json&date={date}&stockNo={code}", month.atDay(1).format(DateTimeFormatter.BASIC_ISO_DATE), stockCode)
                 .retrieve()
                 .bodyToMono(StockDailyInfo.class)
                 .map(info -> convertToCandles(info, false));
@@ -102,7 +114,7 @@ public class TwseService implements StockCandleProvider {
     public Mono<List<CandlePoint>> getTaiexCandles(String date) {
         String queryDate = (date != null && !date.isBlank())
                 ? date
-                : LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+                : LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
 
         return webClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -132,17 +144,17 @@ public class TwseService implements StockCandleProvider {
         if (dateIdx < 0 || closeIdx < 0) return result;
 
         for (List<String> row : info.getData()) {
-            Long ts = parseDateEpoch(row.get(dateIdx));
+            Long ts = epochSecond(row.get(dateIdx));
             if (ts == null) continue;
-            Double close = parseNum(col(row, closeIdx));
+            Double close = number(col(row, closeIdx));
             if (close == null) continue;
             result.add(new CandlePoint(
                     ts,
-                    parseNum(col(row, openIdx)),
-                    parseNum(col(row, highIdx)),
-                    parseNum(col(row, lowIdx)),
+                    number(col(row, openIdx)),
+                    number(col(row, highIdx)),
+                    number(col(row, lowIdx)),
                     close,
-                    parseNum(col(row, volIdx))));
+                    number(col(row, volIdx))));
         }
         return result;
     }
@@ -156,32 +168,5 @@ public class TwseService implements StockCandleProvider {
 
     private String col(List<String> row, int idx) {
         return (idx >= 0 && idx < row.size()) ? row.get(idx) : null;
-    }
-
-    private Double parseNum(String s) {
-        if (s == null || s.isBlank() || s.equals("--") || s.equals("X")) return null;
-        try {
-            return Double.parseDouble(s.replaceAll("[,+%]", "").trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    // 支援民國年 113/01/02 及西元年 2024/01/02
-    private Long parseDateEpoch(String dateStr) {
-        if (dateStr == null || dateStr.isBlank()) return null;
-        try {
-            String[] parts = dateStr.trim().split("/");
-            if (parts.length != 3) return null;
-            int year = Integer.parseInt(parts[0].trim());
-            if (year < 1900) year += 1911;
-            int month = Integer.parseInt(parts[1].trim());
-            int day   = Integer.parseInt(parts[2].trim());
-            return LocalDate.of(year, month, day)
-                    .atStartOfDay(ZoneId.of("Asia/Taipei"))
-                    .toEpochSecond();
-        } catch (Exception e) {
-            return null;
-        }
     }
 }

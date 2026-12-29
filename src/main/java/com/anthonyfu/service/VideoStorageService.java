@@ -1,8 +1,11 @@
 package com.anthonyfu.service;
 
+import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Set;
 
 /**
@@ -57,6 +61,20 @@ public class VideoStorageService {
 			Files.createDirectories(uploadDir);
 			return resolveSafely(targetFilename);
 		}).subscribeOn(Schedulers.boundedElastic()).flatMap(file::transferTo);
+	}
+
+	/** 將串流內容寫入外部上傳資料夾；先寫到暫存檔，全部完成才換成正式檔名，不會留下只有一半的影片 */
+	public Mono<Void> save(Publisher<DataBuffer> content, String targetFilename) {
+		return Mono.fromCallable(() -> {
+			Files.createDirectories(uploadDir);
+			return resolveSafely(targetFilename + ".part");
+		}).subscribeOn(Schedulers.boundedElastic())
+				.flatMap(part -> DataBufferUtils.write(content, part)
+						.then(Mono.<Void>fromCallable(() -> {
+							Files.move(part, resolveSafely(targetFilename), StandardCopyOption.REPLACE_EXISTING);
+							return null;
+						}).subscribeOn(Schedulers.boundedElastic()))
+						.onErrorResume(e -> delete(targetFilename + ".part").then(Mono.error(e))));
 	}
 
 	/** 刪除外部上傳資料夾中的檔案（內建 classpath 範例影片不可刪除）*/

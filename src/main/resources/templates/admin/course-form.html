@@ -9,17 +9,19 @@
             <div class="field full"><label for="title">課程名稱</label><input th:field="*{title}" maxlength="100" required><p class="error" th:errors="*{title}"></p></div>
             <div class="field full"><label for="summary">簡短說明</label><input th:field="*{summary}" maxlength="200" required><p class="hint">顯示在課程列表</p><p class="error" th:errors="*{summary}"></p></div>
             <div class="field full"><label for="description">課程介紹</label><textarea th:field="*{description}" rows="6" maxlength="5000"></textarea><p class="error" th:errors="*{description}"></p></div>
-            <div class="field"><label for="mentorId">授課專家</label><select th:field="*{mentorId}" required><option value="">請選擇</option><option th:each="m : ${mentors}" th:value="${m.id()}" th:text="${m.name()}"></option></select><p class="error" th:errors="*{mentorId}"></p></div>
+            <div class="field"><label for="mentorId">授課專家</label><select th:field="*{mentorId}" required><option th:if="${me.isAdmin()}" value="">請選擇</option><option th:each="m : ${mentors}" th:value="${m.id()}" th:text="${m.name()}"></option></select><p class="error" th:errors="*{mentorId}"></p></div>
             <div class="field"><label for="level">程度</label><select th:field="*{level}"><option th:each="l : ${levels}" th:value="${l}" th:text="${l}"></option></select><p class="error" th:errors="*{level}"></p></div>
             <div class="field"><label for="price">售價（新台幣）</label><input type="number" min="0" max="1000000" th:field="*{price}" required><p class="hint">0 元代表免費，會員可直接觀看</p><p class="error" th:errors="*{price}"></p></div>
-            <div class="field check"><label><input type="checkbox" th:field="*{published}">在前台上架</label></div>
+            <div class="field check" th:if="${me.isAdmin()}"><label><input type="checkbox" th:field="*{published}">在前台上架</label></div>
+            <input type="hidden" name="published" th:unless="${me.isAdmin()}" th:value="*{published}">
+            <p class="note" th:unless="${me.isAdmin()}" th:text="*{published} ? '課程已經上架，儲存後前台會立即更新。' : '課程還沒有上架，內容完成後請管理員審核上架。'"></p>
         </div>
         <div class="form-actions"><button type="submit" class="button button-primary">儲存</button>
             <button type="submit" class="button button-danger push" th:if="*{id != null}" th:formaction="@{/admin/courses/{id}/delete(id=*{id})}" formnovalidate th:data-confirm="${'要刪除「' + form.title + '」和所有單元嗎？'}">刪除</button></div>
     </form>
     <section class="panel" th:if="${form.id != null}">
         <div class="panel-head"><h2>課程單元</h2></div>
-        <p class="note">放進單元的影片只有購買後才能觀看；勾選「試看」的單元所有人都能看。</p>
+        <p class="note">放進單元的影片只有購買後才能觀看；勾選「試看」的單元所有人都能看。<th:block th:unless="${me.isAdmin()}">請先到<a th:href="@{/admin/videos}">影片</a>上傳。</th:block></p>
         <form th:each="l : ${lessons}" th:action="@{/admin/courses/{id}/lessons(id=${form.id})}" method="post" class="lesson">
             <input type="hidden" name="id" th:value="${l.id}">
             <label>順序<input type="number" name="sortOrder" th:value="${l.sortOrder}"></label>
@@ -34,6 +36,14 @@
             <label class="grow">影片<select name="videoFilename"><option value="">尚未提供</option><option th:each="v : ${videos}" th:value="${v.filename}" th:text="${v.title}"></option></select></label>
             <label class="inline"><input type="checkbox" name="preview" value="true">試看</label>
             <span class="lesson-actions"><button type="submit" class="button button-small button-primary">新增</button></span>
+        </form>
+    </section>
+    <section class="panel" th:if="${form.id != null}">
+        <div class="panel-head"><h2>學員評價</h2></div>
+        <p class="empty" th:if="${#lists.isEmpty(reviews)}">還沒有評價</p>
+        <form th:each="r : ${reviews}" th:action="@{/admin/courses/{id}/reviews/{review}/delete(id=${form.id},review=${r.id()})}" method="post" class="lesson">
+            <div class="grow"><b th:text="${r.rating() + ' 分，' + r.author()}"></b><p class="wide" th:text="${r.comment()}"></p></div>
+            <button type="submit" th:if="${me.isAdmin()}" class="button button-small button-danger" th:data-confirm="${'要刪除' + r.author() + '的評價嗎？'}">刪除</button>
         </form>
     </section>
 </div>

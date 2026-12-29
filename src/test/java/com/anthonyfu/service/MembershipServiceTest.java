@@ -14,6 +14,7 @@ import org.springframework.boot.data.r2dbc.test.autoconfigure.DataR2dbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.r2dbc.core.DatabaseClient;
 
+import com.anthonyfu.model.OrderStatus;
 import com.anthonyfu.model.LiveRoom;
 import com.anthonyfu.model.view.CourseView;
 import com.anthonyfu.model.view.MentorView;
@@ -108,7 +109,7 @@ class MembershipServiceTest {
         @Test
         @DisplayName("訂閱後可以看直播，取消後不行；重複訂閱不會出錯")
         void subscribe_grantsLiveAccess() {
-            LiveRoom room = LiveRoom.create("room001", "直播", "老師", teacher.id(), mentorId);
+            LiveRoom room = LiveRoom.create("room001", "直播", "老師", teacher.id(), mentorId, false);
             StepVerifier.create(accessService.canWatchLive(member, room)).expectNext(false).verifyComplete();
 
             membershipService.subscribe(member, mentorId).block();
@@ -138,9 +139,9 @@ class MembershipServiceTest {
         @Test
         @DisplayName("付費課程等待確認收款，免費課程直接開通")
         void order_statusDependsOnPrice() {
-            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext("PENDING").verifyComplete();
+            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext(OrderStatus.PENDING).verifyComplete();
             assertThat(latest().price()).isEqualTo(1200);
-            StepVerifier.create(membershipService.order(member, freeCourse)).expectNext("PAID").verifyComplete();
+            StepVerifier.create(membershipService.order(member, freeCourse)).expectNext(OrderStatus.PAID).verifyComplete();
         }
 
         @Test
@@ -148,7 +149,7 @@ class MembershipServiceTest {
         void order_twice_keepsOneOrder() {
             membershipService.order(member, paidCourse).block();
 
-            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext("PENDING").verifyComplete();
+            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext(OrderStatus.PENDING).verifyComplete();
             StepVerifier.create(membershipService.ordersOf(member).count()).expectNext(1L).verifyComplete();
         }
 
@@ -165,7 +166,7 @@ class MembershipServiceTest {
 
             StepVerifier.create(membershipService.handle(latest().id(), true, teacher)).expectNext(true).verifyComplete();
             StepVerifier.create(membershipService.handle(latest().id(), false, teacher)).expectNext(false).verifyComplete();
-            assertThat(latest().status()).isEqualTo("PAID");
+            assertThat(latest().status()).isEqualTo(OrderStatus.PAID);
             assertThat(latest().handledBy()).isEqualTo("test_teacher");
         }
 
@@ -176,7 +177,7 @@ class MembershipServiceTest {
             membershipService.handle(latest().id(), false, teacher).block();
 
             StepVerifier.create(membershipService.orderStatus(member, paidCourse)).verifyComplete();
-            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext("PENDING").verifyComplete();
+            StepVerifier.create(membershipService.order(member, paidCourse)).expectNext(OrderStatus.PENDING).verifyComplete();
         }
 
         @Test
@@ -185,9 +186,9 @@ class MembershipServiceTest {
             membershipService.order(member, paidCourse).block();
             membershipService.order(member, freeCourse).block();
 
-            StepVerifier.create(membershipService.orders("PENDING", 100).filter(o -> o.userId().equals(member.id())).map(OrderView::courseId))
+            StepVerifier.create(membershipService.orders(OrderStatus.PENDING, 100).filter(o -> o.userId().equals(member.id())).map(OrderView::courseId))
                     .expectNext(paidCourse).verifyComplete();
-            StepVerifier.create(membershipService.orders("", 2).count()).expectNext(2L).verifyComplete();
+            StepVerifier.create(membershipService.orders(null, 2).count()).expectNext(2L).verifyComplete();
         }
     }
 
@@ -225,12 +226,12 @@ class MembershipServiceTest {
         @Test
         @DisplayName("授課者本人與管理員不受限制")
         void ownerAndAdmin_canWatchEverything() {
-            LiveRoom otherRoom = LiveRoom.create("room002", "直播", "其他人", -1L, null);
+            LiveRoom otherRoom = LiveRoom.create("room002", "直播", "其他人", -1L, null, false);
             assertVideo(teacher, "test_draft.mp4", true);
             assertVideo(TestUsers.ADMIN, "test_paid.mp4", true);
             StepVerifier.create(accessService.canWatchCourse(teacher, paidCourse)).expectNext(true).verifyComplete();
             StepVerifier.create(accessService.canWatchCourse(TestUsers.ADMIN, paidCourse)).expectNext(true).verifyComplete();
-            StepVerifier.create(accessService.canWatchLive(teacher, LiveRoom.create("r", "t", "n", teacher.id(), null))).expectNext(true).verifyComplete();
+            StepVerifier.create(accessService.canWatchLive(teacher, LiveRoom.create("r", "t", "n", teacher.id(), null, false))).expectNext(true).verifyComplete();
             StepVerifier.create(accessService.canWatchLive(TestUsers.ADMIN, otherRoom)).expectNext(true).verifyComplete();
             StepVerifier.create(accessService.canWatchLive(member, otherRoom)).expectNext(false).verifyComplete();
         }

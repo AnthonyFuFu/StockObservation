@@ -41,5 +41,8 @@ public class Video extends Auditable {
 
     @Column("release_date")
     private LocalDate releaseDate;    // 發布日期
+
+    @Column("mentor_id")
+    private Long mentorId;            // 上傳的專家；null 代表管理員上傳
 }
 

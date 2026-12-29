@@ -22,7 +22,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import com.anthonyfu.model.CandlePoint;
+import com.anthonyfu.model.Fundamentals;
 import com.anthonyfu.model.MarketOverview;
+import com.anthonyfu.service.FundamentalsService;
 import com.anthonyfu.service.MarketService;
 import com.anthonyfu.support.ControllerTestClient;
 
@@ -34,6 +37,9 @@ class MarketControllerTest {
 
     @Mock
     private MarketService marketService;
+
+    @Mock
+    private FundamentalsService fundamentalsService;
 
     @InjectMocks
     private MarketController marketController;
@@ -80,6 +86,16 @@ class MarketControllerTest {
 
         client.get().uri("/market/candles/2330?months=" + months).exchange().expectStatus().isOk();
         verify(marketService).candles("2330", expected);
+    }
+
+    @Test
+    @DisplayName("技術指標以六個月的日 K 計算；基本面直接回傳")
+    void indicatorsAndFundamentals_returnData() {
+        when(marketService.candles("2330", 6)).thenReturn(Mono.just(List.of(new CandlePoint(1L, 9.0, 11.0, 8.0, 10.0, 1000.0))));
+        when(fundamentalsService.of("2330")).thenReturn(Mono.just(new Fundamentals(null, null, null, List.of())));
+
+        client.get().uri("/market/indicators/2330").exchange().expectStatus().isOk().expectBody().jsonPath("$.close").isEqualTo(10.0).jsonPath("$.ma5").isEmpty();
+        client.get().uri("/market/fundamentals/2330").exchange().expectStatus().isOk().expectBody().jsonPath("$.dividends.length()").isEqualTo(0);
     }
 
     @ParameterizedTest

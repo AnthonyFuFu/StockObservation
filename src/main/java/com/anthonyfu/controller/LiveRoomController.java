@@ -26,15 +26,16 @@ public class LiveRoomController {
 	private final MentorRepository mentorRepository;
 	private final AccessService accessService;
 
-	/** 建立直播間；直播主名稱取自專家資料 */
+	/** 建立直播間；直播主名稱取自專家資料，沒有連結專家的管理員不能保留回放 */
 	@PostMapping
-	public Mono<LiveRoom> createRoom(@RequestParam String roomId, @RequestParam String title, @AuthenticationPrincipal LoginUser user) {
-		if (!roomId.matches("[A-Za-z0-9_-]{3,40}")) throw new IllegalArgumentException("房間 ID 請用 3 到 40 個英文、數字、- 或 _");
+	public Mono<LiveRoom> createRoom(@RequestParam String roomId, @RequestParam String title,
+			@RequestParam(defaultValue = "false") boolean keepReplay, @AuthenticationPrincipal LoginUser user) {
+		if (!roomId.matches(LiveRoom.ID_PATTERN)) throw new IllegalArgumentException("房間 ID 請用 3 到 40 個英文、數字、- 或 _");
 		if (title.isBlank() || title.length() > 100) throw new IllegalArgumentException("請填寫 100 個字以內的直播標題");
 		return mentorRepository.findByUserId(user.id())
-				.flatMap(mentor -> liveRoomService.createRoom(roomId, title.trim(), mentor.getName(), user.id(), mentor.getId()))
+				.flatMap(mentor -> liveRoomService.createRoom(roomId, title.trim(), mentor.getName(), user.id(), mentor.getId(), keepReplay))
 				.switchIfEmpty(Mono.defer(() -> user.isAdmin()
-						? liveRoomService.createRoom(roomId, title.trim(), user.displayName(), user.id(), null)
+						? liveRoomService.createRoom(roomId, title.trim(), user.displayName(), user.id(), null, false)
 						: Mono.error(new IllegalArgumentException("這個帳號還沒有連結專家資料，請聯絡管理員"))));
 	}
 

@@ -10,9 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.anthonyfu.model.entity.Stock;
 import com.anthonyfu.model.entity.StockConceptCategory;
-import com.anthonyfu.repository.StockConceptCategoryRepository;
-import com.anthonyfu.repository.StockConceptRelationRepository;
-import com.anthonyfu.repository.StockRepository;
+import com.anthonyfu.service.StockConceptCategoryService;
+import com.anthonyfu.service.StockConceptRelationService;
 import com.anthonyfu.service.TwseStockImportService;
 
 import lombok.RequiredArgsConstructor;
@@ -24,10 +23,9 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/import")
 public class StockImportController {
 
-    private final TwseStockImportService         importService;
-    private final StockConceptCategoryRepository  categoryRepo;
-    private final StockConceptRelationRepository  relationRepo;
-    private final StockRepository                 stockRepository;
+    private final TwseStockImportService importService;
+    private final StockConceptCategoryService categoryService;
+    private final StockConceptRelationService relationService;
 
     /**
      * POST /api/import/twse
@@ -52,7 +50,7 @@ public class StockImportController {
      */
     @GetMapping("/categories")
     public Flux<StockConceptCategory> getAllCategories() {
-        return categoryRepo.findAllByOrderByCodeAsc();
+        return categoryService.getAllCategories();
     }
 
     /**
@@ -62,7 +60,7 @@ public class StockImportController {
      */
     @GetMapping("/categories/{code}/stocks")
     public Flux<Stock> getStocksByCategory(@PathVariable String code) {
-        return relationRepo.findStocksByCategoryCode(code.toUpperCase());
+        return categoryService.getStocksByCategory(code);
     }
 
     /**
@@ -72,7 +70,6 @@ public class StockImportController {
      */
     @GetMapping("/stocks/{symbol}/categories")
     public Flux<StockConceptCategory> getStockCategories(@PathVariable String symbol) {
-        return stockRepository.findBySymbol(symbol.toUpperCase())
-                .flatMapMany(stock -> relationRepo.findCategoriesByStockId(stock.getId()));
+        return relationService.getCategoriesBySymbol(symbol);
     }
 }

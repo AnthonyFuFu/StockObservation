@@ -27,8 +27,8 @@ public class VideoUploadService {
 		this.videoService = videoService;
 	}
 
-	/** 後台上傳：驗證檔案 → 寫入實體檔案 → 新增一筆 videos 資料列（檔案與資料同時建立） */
-	public Mono<VideoInfo> upload(FilePart file, String title, String description, String category, String tags, String releaseDate) {
+	/** 後台上傳：驗證檔案 → 寫入實體檔案 → 新增一筆 videos 資料列（檔案與資料同時建立）；mentorId 為 null 代表管理員上傳 */
+	public Mono<VideoInfo> upload(FilePart file, String title, String description, String category, String tags, String releaseDate, Long mentorId) {
 		String safeName = videoStorageService.sanitizeFilename(file.filename());
 		if (!videoStorageService.isAllowedExtension(safeName)) {
 			return Mono.error(new IllegalArgumentException("不支援的影片格式: " + safeName));
@@ -40,7 +40,7 @@ public class VideoUploadService {
 				.then(Mono.defer(() -> videoRepository
 						.save(Video.builder().filename(storedFilename).title(blankToDefault(title, safeName))
 								.description(description).category(blankToDefault(category, "未分類"))
-								.tags(parseTags(tags)).releaseDate(parseDate(releaseDate)).build())))
+								.tags(parseTags(tags)).releaseDate(parseDate(releaseDate)).mentorId(mentorId).build())))
 				.flatMap(saved -> videoService.getVideo(saved.getFilename()));
 	}
 

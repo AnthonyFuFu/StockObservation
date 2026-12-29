@@ -25,7 +25,9 @@ public class CatalogService {
     private static final String COURSES = """
             SELECT c.id, c.mentor_id, m.name AS mentor_name, c.title, c.summary, c.description, c.level, c.price, c.is_published,
                    (SELECT COUNT(*) FROM course_lessons l WHERE l.course_id = c.id) AS lessons,
-                   (SELECT COUNT(*) FROM orders o WHERE o.course_id = c.id AND o.status = 'PAID') AS students
+                   (SELECT COUNT(*) FROM orders o WHERE o.course_id = c.id AND o.status = 'PAID') AS students,
+                   (SELECT ROUND(AVG(r.rating), 1)::float8 FROM course_reviews r WHERE r.course_id = c.id) AS rating,
+                   (SELECT COUNT(*) FROM course_reviews r WHERE r.course_id = c.id) AS reviews
             FROM courses c JOIN mentors m ON m.id = c.mentor_id
             """;
 

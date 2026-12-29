@@ -8,9 +8,10 @@
         <div class="stage"><video id="preview" muted autoplay playsinline></video><p class="stage-bar"><span class="live-dot" hidden></span><span id="status" role="status">尚未開播</span><span id="clock"></span><span id="viewers"></span></p></div>
         <form id="broadcast" class="panel stack">
             <p class="note" th:if="${mentor != null}">以「<b th:text="${mentor.name}"></b>」的身分開播，訂閱的會員就能觀看。</p>
-            <div class="field"><label for="title">直播標題</label><input id="title" name="title" maxlength="100" required placeholder="例如：盤後重點整理"></div>
+            <div class="field"><label for="title">直播標題</label><input id="title" name="title" maxlength="100" required th:value="${param.title}" placeholder="例如：盤後重點整理"></div>
             <fieldset><legend>畫面</legend><label><input type="radio" name="source" value="screen" checked>分享螢幕</label><label><input type="radio" name="source" value="camera">鏡頭</label></fieldset>
             <fieldset><legend>聲音</legend><label><input type="checkbox" name="mic" checked>使用麥克風</label></fieldset>
+            <fieldset th:if="${mentor != null}"><legend>回放</legend><label><input type="checkbox" name="replay" checked>保留回放</label><p class="hint">結束後開放給訂閱的會員，可以到<a th:href="@{/admin/replays}">直播回放</a>修改或刪除</p></fieldset>
             <button type="submit" class="button button-primary" id="start">開始直播</button>
             <button type="button" class="button button-danger" id="stop" hidden>結束直播</button>
         </form>

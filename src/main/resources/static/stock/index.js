@@ -1,4 +1,5 @@
-import { $, api, day, favorites, html, lots, number, render, signed, star, tone } from '../common/site.js';
+import { $, API, api, day, html, lots, me, number, render, signed, signedIn, tone } from '../common/site.js';
+import { favorites, star } from '../common/favorites.js';
 import { AVERAGES, draw } from '../common/chart.js';
 
 const desk = $('.desk');
@@ -86,7 +87,7 @@ let turn = 0;
 async function list() {
     const current = ++turn, mine = state.tab === 'favorites' && !state.keyword, saved = favorites();
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === state.tab);
-    if (mine && !saved.length) return render('#rows', html`<p class="empty">還沒有自選股。在其他清單點星號就能加入，會記在這台裝置。</p>`);
+    if (mine && !saved.length) return render('#rows', html`<p class="empty">還沒有自選股。在其他清單點星號就能加入，${(await me).username ? '會存在你的帳號' : '登入後換裝置也看得到'}。</p>`);
     const [kind, value] = state.filter.split(':');
     const query = new URLSearchParams({ sort: mine ? 'volume' : state.tab === 'favorites' ? 'volume' : state.tab, keyword: state.keyword, limit: 100 });
     if (value) query.set(kind, value);
@@ -127,6 +128,7 @@ function show({ name, note, last, change, percent, open, high, low, volume, extr
 
 async function detail(symbol) {
     render('#concepts', ''); render('#peers', '');
+    analysis(symbol);
     if (symbol === 'TAIEX') return; // 由 K 線資料填入
     if (!isTaiwan(symbol)) {
         const [profile, q] = await Promise.all([`profile`, `quote`].map(kind => api(`/finnhub/${kind}/${encodeURIComponent(symbol)}`).catch(() => null)));
@@ -145,6 +147,42 @@ async function detail(symbol) {
     const peers = (await api(`/market/stocks?${new URLSearchParams({ sector: s.sector, limit: 7 })}`)).filter(p => p.symbol !== symbol).slice(0, 6);
     if (symbol === state.symbol && peers.length) render('#peers', html`<h3>同產業熱門</h3>${peers.map(p => html`<button type="button" class="peer num" data-symbol="${p.symbol}"><span>${p.name}</span><span>${number(p.close)}</span><span class="${tone(p.changePercent)}">${signed(p.changePercent, '%')}</span></button>`)}`);
 }
+
+// ── 技術指標、基本面與到價提醒 ──
+const level = (value, high, low) => value >= high ? '（偏高）' : value <= low ? '（偏低）' : '';
+const pair = (a, b, digits = 1) => a == null ? null : `${number(a, digits)}／${number(b, digits)}`;
+const optional = (value, format = number) => value == null ? null : format(value);
+async function analysis(symbol) {
+    const stock = /^\d/.test(symbol);
+    $('#analysis').hidden = !isTaiwan(symbol);
+    $('#basics').hidden = $('#alert').hidden = !stock;
+    if (!isTaiwan(symbol)) return;
+    for (const id of ['#indicators', '#valuation', '#dividends', '#alert-note']) render(id, '');
+    $('#alert').reset();
+    const [t, f] = await Promise.all([api(`/market/indicators/${symbol}`).catch(() => null), stock ? api(`/market/fundamentals/${symbol}`).catch(() => null) : null]);
+    if (symbol !== state.symbol) return;
+    if (t?.ma5 == null) render('#indicators', html`<p class="soft">目前沒有足夠的資料</p>`);
+    else facts('#indicators', [['5 日均線', number(t.ma5)], ['20 日均線', optional(t.ma20)], ['60 日均線', optional(t.ma60)],
+        ['RSI（14 日）', optional(t.rsi, v => number(v, 1) + level(v, 70, 30))], ['K／D（9 日）', pair(t.k, t.d)], ['MACD／訊號線', pair(t.macd, t.macdSignal, 2)],
+        ['布林通道', t.bollingerLower == null ? null : `${number(t.bollingerLower)} – ${number(t.bollingerUpper)}`], ['20 日乖離率', optional(t.bias20, v => signed(v, '%'))]]);
+    if (!stock) return;
+    const { valuation: v, earnings: e, revenue: r, dividends = [] } = f ?? {};
+    if (!v && !e && !r) render('#valuation', html`<p class="soft">這檔股票沒有公開的基本面資料</p>`);
+    else facts('#valuation', [['本益比', v && (optional(v.peRatio) ?? '–')], ['股價淨值比', optional(v?.pbRatio)], ['殖利率', optional(v?.dividendYield, y => `${number(y)}%`)],
+        [`每股盈餘（${e?.year} 年累計至第 ${e?.quarter} 季）`, optional(e?.eps, x => `${number(x)} 元`)],
+        [`${r?.year} 年 ${r?.month} 月營收`, optional(r?.amount, x => `${number(x / 1e5, 1)} 億`)], ['營收年增率', optional(r?.yearOverYear, x => signed(x, '%')), tone(r?.yearOverYear)]]);
+    if (dividends.length) render('#dividends', html`<h4>股利分派</h4><dl class="facts num">${dividends.slice(0, 4).map(d => html`<div><dt>${d.period}</dt><dd>現金 ${number(d.cash)} 元${d.stock > 0 && `、股票 ${number(d.stock)} 元`}</dd></div>`)}</dl>`);
+}
+$('#alert').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target, { symbol } = state, button = $('button', form);
+    button.disabled = true;
+    try {
+        const done = await signedIn(async () => { await api('/me/alerts', { method: 'POST', body: { symbol, direction: form.direction.value, price: +form.price.value } }); return true; });
+        if (done) { form.reset(); render('#alert-note', html`<span class="soft">已設定。達到價格時會通知你，可以到<a href="${API}/account/index.html#alerts">我的帳號</a>查看或刪除。</span>`); }
+    } catch (e) { render('#alert-note', html`<span class="up">${e.message}</span>`); }
+    button.disabled = false;
+});
 
 function legend(p) {
     render('#legend', p ? html`<span>${taipei(p)}</span>${p.open != null && html`<span>開<b>${number(p.open)}</b></span><span>高<b>${number(p.high)}</b></span><span>低<b>${number(p.low)}</b></span>`}<span>收<b class="${tone(p.close - (p.open ?? p.close))}">${number(p.close)}</b></span>${p.volume && html`<span>量<b>${lots(p.volume)} 張</b></span>`}${state.type === 'candle' && AVERAGES.map(([days]) => html`<span class="key" data-days="${days}">${days} 日均線</span>`)}` : '');

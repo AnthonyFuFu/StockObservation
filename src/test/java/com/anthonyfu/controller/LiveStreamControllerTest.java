@@ -33,7 +33,7 @@ import reactor.core.publisher.Mono;
 class LiveStreamControllerTest {
 
     private final AccessService accessService = mock(AccessService.class);
-    private final LiveRoomService liveRoomService = new LiveRoomService();
+    private final LiveRoomService liveRoomService = new LiveRoomService(event -> { });
 
     private HttpStatus mediaServer = HttpStatus.OK;
     private boolean mediaServerDown;
@@ -48,7 +48,7 @@ class LiveStreamControllerTest {
             }
             return ClientResponse.create(mediaServer).header("Content-Length", "4").body("data").build();
         });
-        liveRoomService.createRoom("room001", "直播", "林老師", 2L, 10L).block();
+        liveRoomService.createRoom("room001", "直播", "林老師", 2L, 10L, false).block();
         lenient().when(accessService.canWatchLive(any(), any())).thenReturn(Mono.just(true));
         var controller = new LiveStreamController(new LiveStreamService(web.client, "http://media:8888", "http://media:8889"), liveRoomService, accessService);
         client = ControllerTestClient.of(controller, TestUsers.MEMBER);

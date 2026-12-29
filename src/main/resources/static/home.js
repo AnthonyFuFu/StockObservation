@@ -1,4 +1,4 @@
-import { $, API, api, courseCard, failed, html, mentorCard, number, render, signed, tone } from './common/site.js';
+import { $, API, api, courseCard, failed, html, mentorCard, number, render, roomCard, scheduleCard, signed, tone } from './common/site.js';
 import { draw } from './common/chart.js';
 
 api('/market/candles/TAIEX?months=2').then(async points => {
@@ -10,6 +10,11 @@ api('/market/candles/TAIEX?months=2').then(async points => {
     $('#index-change').classList.add(tone(change) || 'soft');
     await draw($('#index-chart'), points, { type: 'area', axes: false });
 }).catch(() => render('#index-chart', html`<span class="chart-empty">目前無法取得大盤資料</span>`));
+
+// 有人開播才出現
+api('/rooms').then(rooms => { render('#rooms', rooms.map(roomCard)); $('#live').hidden = !rooms.length; }).catch(() => {});
+
+api('/schedules').then(list => { render('#schedules', list.slice(0, 3).map(scheduleCard)); $('#upcoming').hidden = !list.length; }).catch(() => {});
 
 const LISTS = [['volume', '成交量最大'], ['up', '漲幅最大'], ['down', '跌幅最大']];
 Promise.all(LISTS.map(([sort]) => api(`/market/stocks?sort=${sort}&limit=5`))).then(lists => render('#movers', lists.map((list, i) => html`

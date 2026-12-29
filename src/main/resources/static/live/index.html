@@ -14,7 +14,10 @@
 </head>
 <body>
 <header class="site-head"></header>
-<main class="wrap"><div class="page-head"><h1>直播</h1><p>訂閱專家後，就能進入直播間並參與聊天室。</p></div><div id="list"></div></main>
+<main class="wrap"><div class="page-head"><h1>直播</h1><p>訂閱專家後，就能進入直播間、參與聊天室，也可以看回放。</p></div><div class="loads" id="list"></div>
+    <section class="section" id="schedules" hidden><div class="section-head"><h2>即將開播</h2></div><div class="rooms"></div></section>
+    <section class="section" id="replays" hidden><div class="section-head"><h2>直播回放</h2></div><div class="rooms"></div></section>
+    <section class="section" id="suggest" hidden><div class="section-head"><h2>先認識專家</h2><a class="more" href="/api/mentor/index.html">所有專家</a></div><div class="mentors" id="mentors"></div></section></main>
 <footer class="site-foot"></footer>
 </body>
 </html>

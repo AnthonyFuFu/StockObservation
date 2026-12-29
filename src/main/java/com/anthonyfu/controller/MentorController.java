@@ -1,8 +1,6 @@
 package com.anthonyfu.controller;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -43,7 +41,7 @@ public class MentorController {
 
     @GetMapping
     public Flux<MentorView.Card> list(@AuthenticationPrincipal LoginUser user) {
-        return Mono.zip(subscribed(user), liveRooms())
+        return Mono.zip(subscribed(user), liveRoomService.getLiveRoomIdsByMentor())
                 .flatMapMany(t -> catalogService.publishedMentors()
                         .map(m -> m.toCard(t.getT2().get(m.id()), t.getT1().contains(m.id()))));
     }
@@ -52,7 +50,7 @@ public class MentorController {
     public Mono<Detail> detail(@PathVariable Long id, @AuthenticationPrincipal LoginUser user) {
         return catalogService.publishedMentor(id)
                 .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到這位專家")))
-                .zipWith(Mono.zip(subscribed(user), liveRooms(),
+                .zipWith(Mono.zip(subscribed(user), liveRoomService.getLiveRoomIdsByMentor(),
                         catalogService.publishedCourses().filter(c -> c.mentorId().equals(id)).collectList()))
                 .map(t -> new Detail(t.getT1().toCard(t.getT2().getT2().get(id), t.getT2().getT1().contains(id)), t.getT2().getT3()));
     }
@@ -71,11 +69,5 @@ public class MentorController {
 
     private Mono<Set<Long>> subscribed(LoginUser user) {
         return user == null ? Mono.just(Set.of()) : membershipService.subscribedMentorIds(user).collect(Collectors.toSet());
-    }
-
-    /** 專家 ID → 直播中的房間 */
-    private Mono<Map<Long, String>> liveRooms() {
-        return liveRoomService.getLiveRooms().filter(room -> room.mentorId() != null)
-                .collect(HashMap::new, (map, room) -> map.put(room.mentorId(), room.roomId()));
     }
 }

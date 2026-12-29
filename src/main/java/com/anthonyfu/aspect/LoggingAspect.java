@@ -1,9 +1,13 @@
 package com.anthonyfu.aspect;
 
+import java.util.NoSuchElementException;
+
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
@@ -47,7 +51,14 @@ public class LoggingAspect {
     }
 
     private void logError(String signature, long startNanos, Throwable e) {
-        log.error("{} 執行失敗，耗時 {} ms", signature, elapsedMs(startNanos), e);
+        if (isExpected(e)) log.debug("{} 未完成，耗時 {} ms：{}", signature, elapsedMs(startNanos), e.getMessage());
+        else log.error("{} 執行失敗，耗時 {} ms", signature, elapsedMs(startNanos), e);
+    }
+
+    /** 找不到資料、輸入錯誤等會回覆 4xx 的情況，不是系統故障 */
+    private boolean isExpected(Throwable e) {
+        return e instanceof NoSuchElementException || e instanceof IllegalArgumentException || e instanceof DataIntegrityViolationException
+                || e instanceof ResponseStatusException status && status.getStatusCode().is4xxClientError();
     }
 
     private long elapsedMs(long startNanos) {

@@ -2,7 +2,7 @@
 const $ = selector => document.querySelector(selector);
 const root = $('.studio').dataset.api.replace(/\/$/, '');
 const status = $('#status'), start = $('#start'), stop = $('#stop'), preview = $('#preview'), form = $('#broadcast'), messages = $('.messages');
-let publisher, stream, socket, roomId, timers = [];
+let publisher, stream, socket, roomId, keepReplay, timers = [];
 
 const csrf = () => document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.slice(11) ?? '';
 async function call(path, method = 'GET') {
@@ -83,7 +83,7 @@ async function end() {
     release();
     await call(`/rooms/${encodeURIComponent(id)}`, 'DELETE').catch(() => {});
     onAir(false);
-    status.textContent = '直播已結束';
+    status.textContent = keepReplay ? '直播已結束，回放處理中，稍後會出現在「直播回放」' : '直播已結束';
 }
 
 form.addEventListener('submit', async event => {
@@ -98,8 +98,9 @@ form.addEventListener('submit', async event => {
         stream.getVideoTracks()[0].addEventListener('ended', end); // 在瀏覽器按下停止分享
         status.textContent = '正在連線';
         await publish(id);
-        await call(`/rooms?${new URLSearchParams({ roomId: id, title: data.get('title') })}`, 'POST');
+        await call(`/rooms?${new URLSearchParams({ roomId: id, title: data.get('title'), keepReplay: data.has('replay') })}`, 'POST');
         roomId = id;
+        keepReplay = data.has('replay');
         messages.replaceChildren();
         onAir(true);
         chat(id);
@@ -107,4 +108,6 @@ form.addEventListener('submit', async event => {
     } catch (e) { release(); start.disabled = false; status.textContent = e.name === 'NotAllowedError' ? '沒有取得畫面權限，請允許後再試一次' : e.message; }
 });
 stop.addEventListener('click', end);
+// 直接關掉分頁時也要結束直播，否則觀眾會一直看到這個房間；keepalive 讓請求在分頁關閉後仍會送出
+addEventListener('pagehide', () => { if (roomId) fetch(`${root}/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE', headers: { 'X-XSRF-TOKEN': csrf() }, keepalive: true }); });
 addEventListener('beforeunload', event => { if (roomId) event.preventDefault(); });

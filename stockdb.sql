@@ -290,6 +290,67 @@ CREATE TABLE IF NOT EXISTS orders (
 -- 同一位會員對同一門課只能有一張有效訂單
 CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_active ON orders (user_id, course_id) WHERE status <> 'CANCELLED';
 
+-- 專家自己上傳的影片與直播回放；有值時不會出現在公開的免費影片，NULL 代表管理員上傳
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS mentor_id INTEGER REFERENCES mentors(id) ON DELETE RESTRICT;
+
+-- 直播預告
+CREATE TABLE IF NOT EXISTS live_schedules (
+    id          SERIAL PRIMARY KEY,
+    mentor_id   INTEGER      NOT NULL REFERENCES mentors(id) ON DELETE CASCADE,
+    title       VARCHAR(100) NOT NULL,
+    description VARCHAR(300),
+    starts_at   TIMESTAMP WITH TIME ZONE NOT NULL,                         -- 預計開播時間
+    created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_schedules_starts ON live_schedules (starts_at);
+
+-- 直播回放：影片檔案同時登記在 videos，刪除影片時一起刪除
+CREATE TABLE IF NOT EXISTS live_replays (
+    id               SERIAL PRIMARY KEY,
+    mentor_id        INTEGER      NOT NULL REFERENCES mentors(id) ON DELETE RESTRICT,
+    title            VARCHAR(100) NOT NULL,
+    filename         VARCHAR(255) NOT NULL UNIQUE REFERENCES videos(filename) ON DELETE CASCADE,
+    started_at       TIMESTAMP WITH TIME ZONE NOT NULL,                    -- 直播開始的時間
+    duration_seconds INTEGER      NOT NULL,
+    is_published     BOOLEAN      NOT NULL DEFAULT TRUE                    -- 是否開放給訂閱者
+);
+CREATE INDEX IF NOT EXISTS idx_replays_mentor ON live_replays (mentor_id, started_at DESC);
+
+-- 到價提醒：每天收盤後以收盤價比對，達到條件時記錄 triggered_at
+CREATE TABLE IF NOT EXISTS price_alerts (
+    id              SERIAL PRIMARY KEY,
+    user_id         INTEGER       NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
+    stock_id        INTEGER       NOT NULL REFERENCES stocks(id) ON DELETE CASCADE,
+    direction       VARCHAR(5)    NOT NULL CHECK (direction IN ('ABOVE', 'BELOW')),  -- 漲到、跌到
+    price           DECIMAL(10,2) NOT NULL CHECK (price > 0),
+    created_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    triggered_at    TIMESTAMP WITH TIME ZONE,
+    triggered_price DECIMAL(10,2),                                         -- 達到條件當天的收盤價
+    is_read         BOOLEAN       NOT NULL DEFAULT FALSE,
+    UNIQUE (user_id, stock_id, direction, price)
+);
+CREATE INDEX IF NOT EXISTS idx_alerts_waiting ON price_alerts (stock_id) WHERE triggered_at IS NULL;
+
+-- 課程進度：有紀錄代表已經看完這個單元
+CREATE TABLE IF NOT EXISTS lesson_progress (
+    user_id      INTEGER NOT NULL REFERENCES users(id)          ON DELETE CASCADE,
+    lesson_id    INTEGER NOT NULL REFERENCES course_lessons(id) ON DELETE CASCADE,
+    completed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, lesson_id)
+);
+
+-- 課程評價：付款開通的學員每門課可以寫一則
+CREATE TABLE IF NOT EXISTS course_reviews (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER  NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
+    course_id  INTEGER  NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    rating     SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment    VARCHAR(500),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, course_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_course ON course_reviews (course_id);
+
 -- ════════════════════════════════════════════════════════════════
 -- 四、全台股基本資料（上市與上櫃，共 2308 筆）
 --     資料來源：https://isin.twse.com.tw/isin/C_public.jsp（2026-05-29）
@@ -2883,5 +2944,37 @@ JOIN users u ON u.username = d.username
 JOIN courses c ON c.title = d.course
 WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id AND o.course_id = c.id)
 ORDER BY d.days DESC;
+
+-- 直播預告：以執行當天起算的晚上（台北時間）；已經有預告時不再新增
+INSERT INTO live_schedules (mentor_id, title, description, starts_at)
+SELECT m.id, d.title, d.description, (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Taipei')::date + d.days) + d.at) AT TIME ZONE 'Asia/Taipei'
+FROM (VALUES
+    ('林書衡（示範）', '一起讀一份季報', '從損益表開始，帶你找出三個關鍵數字。', 2, TIME '20:00'),
+    ('周以寧（示範）', '本週盤勢與量價回顧', '用這一週的走勢練習判斷趨勢。', 4, TIME '19:30'),
+    ('許知遠（示範）', 'ETF 配置問答', '開放現場提問，整理常見的配置疑問。', 7, TIME '20:30')
+) AS d(mentor, title, description, days, at)
+JOIN mentors m ON m.name = d.mentor
+WHERE NOT EXISTS (SELECT 1 FROM live_schedules);
+
+INSERT INTO course_reviews (user_id, course_id, rating, comment)
+SELECT u.id, c.id, d.rating, d.comment
+FROM (VALUES
+    ('demo01', '三張財報看懂一家公司', 5, '範例清楚，看完會自己找數字了。（示範評價）'),
+    ('demo03', '三張財報看懂一家公司', 4, '現金流量表那一段可以再多一點例子。（示範評價）'),
+    ('demo02', '量價關係實戰', 4, '圖解很多，適合搭配看盤頁練習。（示範評價）'),
+    ('demo03', '打造自己的 ETF 組合', 5, '終於有一份可以照著做的計畫。（示範評價）'),
+    ('demo04', '部位管理與停損計畫', 5, '算式簡單，每次進場前都會用到。（示範評價）')
+) AS d(username, course, rating, comment)
+JOIN users u ON u.username = d.username
+JOIN courses c ON c.title = d.course
+ON CONFLICT DO NOTHING;
+
+-- 示範會員 demo01 已經看完第一門課的前兩個單元
+INSERT INTO lesson_progress (user_id, lesson_id)
+SELECT u.id, l.id FROM users u
+JOIN courses c ON c.title = '三張財報看懂一家公司'
+JOIN course_lessons l ON l.course_id = c.id AND l.sort_order <= 2
+WHERE u.username = 'demo01'
+ON CONFLICT DO NOTHING;
 
 COMMIT;

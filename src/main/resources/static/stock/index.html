@@ -40,6 +40,14 @@
                 <div><h3>這段期間</h3><dl class="facts num" id="period"></dl></div>
                 <div id="peers"></div>
             </div>
+            <div class="numbers" id="analysis">
+                <div><h3>技術指標</h3><dl class="facts num" id="indicators"></dl></div>
+                <div id="basics"><h3>基本面</h3><dl class="facts num" id="valuation"></dl><div id="dividends"></div></div>
+                <form id="alert"><h3>到價提醒</h3><p class="soft">每天收盤後比對收盤價，不是盤中即時價。</p>
+                    <div class="alert-fields"><label class="sr" for="direction">方向</label><select id="direction" name="direction"><option value="ABOVE">漲到</option><option value="BELOW">跌到</option></select>
+                        <label class="sr" for="price">價格</label><input id="price" name="price" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" placeholder="價格" required><button type="submit" class="button">設定</button></div>
+                    <p id="alert-note" role="status"></p></form>
+            </div>
             <div class="concepts" id="concepts"></div>
         </section>
     </div>

@@ -27,7 +27,7 @@ class BroadcastStreamControllerTest {
 
     private static final String WHIP = "/admin/broadcast/room001/whip";
 
-    private final LiveRoomService liveRoomService = new LiveRoomService();
+    private final LiveRoomService liveRoomService = new LiveRoomService(event -> { });
     private boolean mediaServerDown;
     private StubWebClient web;
     private WebTestClient client;
@@ -59,12 +59,12 @@ class BroadcastStreamControllerTest {
     @Test
     @DisplayName("別人正在直播的房間不能推流，自己的可以重新連線")
     void start_roomOfOthers_isForbidden() {
-        liveRoomService.createRoom("room001", "直播", "別人", -1L, 10L).block();
+        liveRoomService.createRoom("room001", "直播", "別人", -1L, 10L, false).block();
         client.post().uri(WHIP).bodyValue("offer").exchange().expectStatus().isForbidden();
         assertThat(web.requests).isEmpty();
 
         liveRoomService.closeRoom("room001").block();
-        liveRoomService.createRoom("room001", "直播", "自己", TestUsers.MENTOR.id(), 10L).block();
+        liveRoomService.createRoom("room001", "直播", "自己", TestUsers.MENTOR.id(), 10L, false).block();
         client.post().uri(WHIP).bodyValue("offer").exchange().expectStatus().isCreated();
     }
 

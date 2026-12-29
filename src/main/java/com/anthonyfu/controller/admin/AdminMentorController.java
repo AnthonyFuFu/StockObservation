@@ -61,6 +61,43 @@ public class AdminMentorController {
         private boolean published;
         @NotNull(message = "請填寫順序")
         private Integer sortOrder = 0;
+
+        static Form of(Mentor mentor) {
+            Form form = new Form();
+            form.id = mentor.getId();
+            form.userId = mentor.getUserId();
+            form.name = mentor.getName();
+            form.headline = mentor.getHeadline();
+            form.bio = mentor.getBio();
+            form.specialties = mentor.getSpecialties();
+            form.credentials = mentor.getCredentials();
+            form.years = mentor.getYears();
+            form.introVideo = mentor.getIntroVideo();
+            form.published = mentor.getIsPublished();
+            form.sortOrder = mentor.getSortOrder();
+            return form;
+        }
+
+        /** 專家自己可以修改的欄位 */
+        Mentor applyProfileTo(Mentor mentor) {
+            mentor.setName(name.trim());
+            mentor.setHeadline(headline.trim());
+            mentor.setBio(bio);
+            mentor.setSpecialties(specialties);
+            mentor.setCredentials(credentials);
+            mentor.setYears(years);
+            mentor.setIntroVideo(introVideo == null || introVideo.isBlank() ? null : introVideo);
+            return mentor;
+        }
+
+        /** 管理員可以修改全部欄位 */
+        Mentor applyTo(Mentor mentor) {
+            applyProfileTo(mentor);
+            mentor.setUserId(userId);
+            mentor.setIsPublished(published);
+            mentor.setSortOrder(sortOrder);
+            return mentor;
+        }
     }
 
     @GetMapping
@@ -76,40 +113,16 @@ public class AdminMentorController {
 
     @GetMapping("/{id}")
     public Mono<String> edit(@PathVariable Long id, Model model, ServerWebExchange exchange) {
-        return mentorRepository.findById(id).map(m -> {
-            Form form = new Form();
-            form.setId(id);
-            form.setUserId(m.getUserId());
-            form.setName(m.getName());
-            form.setHeadline(m.getHeadline());
-            form.setBio(m.getBio());
-            form.setSpecialties(m.getSpecialties());
-            form.setCredentials(m.getCredentials());
-            form.setYears(m.getYears());
-            form.setIntroVideo(m.getIntroVideo());
-            form.setPublished(m.getIsPublished());
-            form.setSortOrder(m.getSortOrder());
-            return edit(form, model);
-        }).switchIfEmpty(Flash.failed(exchange, "/admin/mentors", "找不到這位專家"));
+        return mentorRepository.findById(id).map(mentor -> edit(Form.of(mentor), model))
+                .switchIfEmpty(Flash.failed(exchange, "/admin/mentors", "找不到這位專家"));
     }
 
     @PostMapping
     public Mono<String> save(@Valid @ModelAttribute("form") Form form, BindingResult errors, Model model, ServerWebExchange exchange) {
         if (errors.hasErrors()) return Mono.just(edit(form, model));
         Mono<Mentor> target = form.getId() == null ? Mono.just(new Mentor()) : mentorRepository.findById(form.getId());
-        return target.flatMap(m -> {
-            m.setUserId(form.getUserId());
-            m.setName(form.getName().trim());
-            m.setHeadline(form.getHeadline().trim());
-            m.setBio(form.getBio());
-            m.setSpecialties(form.getSpecialties());
-            m.setCredentials(form.getCredentials());
-            m.setYears(form.getYears());
-            m.setIntroVideo(form.getIntroVideo() == null || form.getIntroVideo().isBlank() ? null : form.getIntroVideo());
-            m.setIsPublished(form.isPublished());
-            m.setSortOrder(form.getSortOrder());
-            return mentorRepository.save(m);
-        }).flatMap(m -> Flash.done(exchange, "/admin/mentors", "已儲存「" + m.getName() + "」"))
+        return target.flatMap(mentor -> mentorRepository.save(form.applyTo(mentor)))
+                .flatMap(m -> Flash.done(exchange, "/admin/mentors", "已儲存「" + m.getName() + "」"))
                 .switchIfEmpty(Flash.failed(exchange, "/admin/mentors", "找不到這位專家"))
                 .onErrorResume(DataIntegrityViolationException.class, e -> {
                     errors.rejectValue("userId", "used", "這個帳號已經連結其他專家");
@@ -121,7 +134,7 @@ public class AdminMentorController {
     public Mono<String> delete(@PathVariable Long id, ServerWebExchange exchange) {
         return mentorRepository.deleteById(id).then(Flash.done(exchange, "/admin/mentors", "已刪除專家"))
                 .onErrorResume(DataIntegrityViolationException.class,
-                        e -> Flash.failed(exchange, "/admin/mentors/" + id, "這位專家還有課程，不能刪除；可以改成不顯示"));
+                        e -> Flash.failed(exchange, "/admin/mentors/" + id, "這位專家還有課程、影片或回放，不能刪除；可以改成不顯示"));
     }
 
     private String edit(Form form, Model model) {

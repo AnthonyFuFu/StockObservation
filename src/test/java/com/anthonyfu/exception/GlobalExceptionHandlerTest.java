@@ -1,14 +1,18 @@
 package com.anthonyfu.exception;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.NoSuchElementException;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,7 +32,7 @@ class GlobalExceptionHandlerTest {
             this.error = error;
         }
 
-        @GetMapping("/fail")
+        @GetMapping({ "/fail", "/admin/fail" })
         Mono<String> fail() {
             return Mono.error(error);
         }
@@ -54,5 +58,16 @@ class GlobalExceptionHandlerTest {
                 .jsonPath("$.status").isEqualTo(status)
                 .jsonPath("$.message").isEqualTo(message)
                 .jsonPath("$.path").isEqualTo("/fail");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "/fail, 回到首頁", "/admin/fail, 回到後台" })
+    @DisplayName("用瀏覽器開啟時顯示錯誤頁，後台網址提供回後台的連結")
+    void handle_browser_showsErrorPage(String path, String link) {
+        ControllerTestClient.of(new FailingController(new NoSuchElementException("內部訊息")), null).get().uri(path)
+                .accept(MediaType.TEXT_HTML, MediaType.ALL).exchange()
+                .expectStatus().isNotFound()
+                .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_HTML)
+                .expectBody(String.class).value(page -> assertThat(page).contains("找不到這個頁面", link).doesNotContain("內部訊息"));
     }
 }

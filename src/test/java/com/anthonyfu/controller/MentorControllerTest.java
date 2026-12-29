@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.anthonyfu.model.LiveRoom;
 import com.anthonyfu.model.view.CourseView;
 import com.anthonyfu.model.view.MentorView;
 import com.anthonyfu.service.CatalogService;
@@ -34,16 +34,16 @@ class MentorControllerTest {
     private CatalogService catalogService;
     @Mock
     private MembershipService membershipService;
-    @Mock
-    private LiveRoomService liveRoomService;
+    @Spy
+    private LiveRoomService liveRoomService = new LiveRoomService(event -> { });
 
     @InjectMocks
     private MentorController mentorController;
 
     @BeforeEach
     void setUp() {
-        lenient().when(liveRoomService.getLiveRooms()).thenReturn(Flux.just(
-                LiveRoom.create("room001", "直播", "林老師", 9L, 2L), LiveRoom.create("admin-room", "公告", "管理員", 3L, null)));
+        liveRoomService.createRoom("room001", "直播", "林老師", 9L, 2L, false).block();
+        liveRoomService.createRoom("admin-room", "公告", "管理員", 3L, null, false).block();
     }
 
     @Test
@@ -74,7 +74,7 @@ class MentorControllerTest {
     }
 
     private static CourseView course(long id, long mentorId) {
-        return new CourseView(id, mentorId, "專家", "課程", "說明", null, "入門", 0, true, 0, 0);
+        return new CourseView(id, mentorId, "專家", "課程", "說明", null, "入門", 0, true, 0, 0, null, 0);
     }
 
     @Test

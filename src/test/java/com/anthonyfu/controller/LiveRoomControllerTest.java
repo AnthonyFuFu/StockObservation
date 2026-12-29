@@ -30,7 +30,7 @@ import reactor.core.publisher.Mono;
 class LiveRoomControllerTest {
 
     /** 只在記憶體保存資料，直接使用真正的服務 */
-    private final LiveRoomService liveRoomService = new LiveRoomService();
+    private final LiveRoomService liveRoomService = new LiveRoomService(event -> { });
 
     @Mock
     private ChatWebSocketHandler chatHandler;

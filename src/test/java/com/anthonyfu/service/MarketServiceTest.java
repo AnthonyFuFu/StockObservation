@@ -7,12 +7,15 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 
@@ -49,7 +52,7 @@ class MarketServiceTest {
     private static final String TPEX_MONTH = """
             {"tables":[{"data":[["115/01/02","1,000","0","100","106","99","105","5","10"],["115/01/05","0","0","--","--","--","--","0","0"]]}]}""";
 
-    private final TwseService twseService = mock(TwseService.class);
+    private TwseService twseService;
     private final StockRepository stockRepository = mock(StockRepository.class);
     private final StockConceptRelationRepository relationRepository = mock(StockConceptRelationRepository.class);
 
@@ -67,7 +70,8 @@ class MarketServiceTest {
         });
         when(stockRepository.findAll()).thenReturn(Flux.just(stock("2330", "台積電", "半導體業"), stock("2317", "鴻海", "其他電子業"),
                 stock("0050", "元大台灣50", "ETF"), stock("1101", "台泥", "水泥工業"), stock("5483", "中美晶", "半導體業")));
-        marketService = new MarketService(web.client, twseService, stockRepository, relationRepository);
+        twseService = spy(new TwseService(web.client));
+        marketService = new MarketService(twseService, new TpexService(web.client), stockRepository, relationRepository);
     }
 
     private static Stock stock(String symbol, String name, String sector) {
@@ -168,11 +172,11 @@ class MarketServiceTest {
         @Test
         @DisplayName("上市股票：依月份順序合併，並快取結果")
         void candles_twse_mergesMonths() {
-            when(twseService.getStockCandles(eq("2330"), any(LocalDate.class))).thenReturn(Mono.just(List.of(candle)));
+            doReturn(Mono.just(List.of(candle))).when(twseService).getStockCandles(eq("2330"), any(YearMonth.class));
 
             assertThat(marketService.candles("2330", 2).block()).hasSize(2);
             assertThat(marketService.candles("2330", 2).block()).hasSize(2);
-            verify(twseService, times(2)).getStockCandles(eq("2330"), any(LocalDate.class));
+            verify(twseService, times(2)).getStockCandles(eq("2330"), any(YearMonth.class));
         }
 
         @Test
@@ -188,7 +192,7 @@ class MarketServiceTest {
         @Test
         @DisplayName("加權指數使用大盤資料")
         void candles_taiex_usesIndex() {
-            when(twseService.getTaiexCandles(anyString())).thenReturn(Mono.just(List.of(candle)));
+            doReturn(Mono.just(List.of(candle))).when(twseService).getTaiexCandles(anyString());
 
             assertThat(marketService.candles("TAIEX", 1).block()).containsExactly(candle);
         }
@@ -196,7 +200,7 @@ class MarketServiceTest {
         @Test
         @DisplayName("某個月份查詢失敗時略過，不影響其他月份")
         void candles_monthFails_isSkipped() {
-            when(twseService.getStockCandles(eq("2330"), any(LocalDate.class))).thenReturn(Mono.error(new IllegalStateException("blocked")), Mono.just(List.of(candle)));
+            doReturn(Mono.error(new IllegalStateException("blocked")), Mono.just(List.of(candle))).when(twseService).getStockCandles(eq("2330"), any(YearMonth.class));
 
             assertThat(marketService.candles("2330", 2).block()).containsExactly(candle);
         }
