@@ -53,7 +53,7 @@ class SecurityConfigTest {
     }
 
     @ParameterizedTest(name = "{0} {1}")
-    @CsvSource({ "GET, /admin", "GET, /admin/members", "GET, /video/remote?url=http://localhost", "POST, /rooms", "POST, /stocks", "PUT, /quotes/0", "DELETE, /stocks/none", "POST, /import/none" })
+    @CsvSource({ "GET, /admin", "GET, /admin/members", "GET, /video/remote?url=http://localhost", "POST, /rooms", "POST, /stocks", "PUT, /quotes/0", "DELETE, /stocks/none", "POST, /import/none", "POST, /admin/broadcast/room001/whip" })
     @DisplayName("一般會員不能使用後台、開台與資料寫入")
     void adminUrl_member_isForbidden(HttpMethod method, String path) {
         client.mutateWith(csrf()).mutateWith(mockUser(TestUsers.MEMBER)).method(method).uri(path).exchange().expectStatus().isForbidden();

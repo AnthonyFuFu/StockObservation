@@ -1,12 +1,14 @@
 package com.anthonyfu.service;
 
 import java.net.URI;
-import java.util.Optional;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -16,13 +18,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * 直播 HLS 串流服務
+ * 直播串流服務：瀏覽器不直接連 MediaMTX，推流與觀看都由這裡轉送，才能沿用網站的 https 與登入身分。
  *
- * 代理 MediaMTX 的 HLS 串流給前端瀏覽器。
- * MediaMTX 負責 RTMP → HLS 轉碼，本服務只負責轉發。
- *
- * 流程：
- * OBS → RTMP → MediaMTX(:1935) → HLS(:8888) → 本服務代理 → 瀏覽器
+ * 推流：瀏覽器 → WHIP → 本服務 → MediaMTX(:8889)；影像本身以 WebRTC 直接傳到 MediaMTX
+ * 觀看：MediaMTX HLS(:8888) → 本服務 → 瀏覽器
  */
 @Service
 public class LiveStreamService {
@@ -32,9 +31,14 @@ public class LiveStreamService {
     /** MediaMTX 的 HLS 位址 */
     private final String mediaMtxHlsBase;
 
-    public LiveStreamService(WebClient webClient, @Value("${app.mediamtx.hls-url:http://localhost:8888}") String mediaMtxHlsBase) {
+    /** MediaMTX 的 WebRTC（WHIP）位址 */
+    private final String mediaMtxWebrtcBase;
+
+    public LiveStreamService(WebClient webClient, @Value("${app.mediamtx.hls-url:http://localhost:8888}") String mediaMtxHlsBase,
+            @Value("${app.mediamtx.webrtc-url:http://localhost:8889}") String mediaMtxWebrtcBase) {
         this.webClient = webClient;
         this.mediaMtxHlsBase = mediaMtxHlsBase;
+        this.mediaMtxWebrtcBase = mediaMtxWebrtcBase;
     }
 
     /**
@@ -49,13 +53,43 @@ public class LiveStreamService {
     /**
      * 代理 HLS 影片片段（.ts）或 HLS 子清單
      */
-    public Mono<Void> proxySegment(String roomId, String filename, String session, ServerHttpResponse response) {
-        URI url = mediaMtx(roomId, filename).queryParamIfPresent("session", Optional.ofNullable(session)).build().encode().toUri();
+    public Mono<Void> proxySegment(String roomId, String filename, Map<String, String> params, ServerHttpResponse response) {
+        UriComponentsBuilder builder = mediaMtx(roomId, filename);
+        params.forEach((name, value) -> builder.queryParam(name, value));
+        URI url = builder.build().encode().toUri();
         String contentType = filename.endsWith(".ts") ? "video/mp2t"
                 : filename.endsWith(".m3u8") ? "application/vnd.apple.mpegurl"
                 : filename.endsWith(".mp4") ? "video/mp4"
                 : "application/octet-stream";
         return proxyMediaMtx(url, contentType, response);
+    }
+
+    /** 開始推流：把瀏覽器的 SDP 交給 MediaMTX，Location 改成相對於本站網址的連線位置 */
+    public Mono<ResponseEntity<String>> startPublish(String roomId, String sdp) {
+        URI url = UriComponentsBuilder.fromUriString(mediaMtxWebrtcBase).pathSegment(roomId, "whip").build().encode().toUri();
+        return forwardWhip(HttpMethod.POST, url, "application/sdp", sdp);
+    }
+
+    /** 推流中補送連線候選位址（PATCH），或結束推流（DELETE） */
+    public Mono<ResponseEntity<String>> updatePublish(HttpMethod method, String roomId, String session, String fragment) {
+        URI url = UriComponentsBuilder.fromUriString(mediaMtxWebrtcBase).pathSegment(roomId, "whip", session).build().encode().toUri();
+        return forwardWhip(method, url, "application/trickle-ice-sdpfrag", fragment);
+    }
+
+    private Mono<ResponseEntity<String>> forwardWhip(HttpMethod method, URI url, String contentType, String body) {
+        return webClient.method(method).uri(url)
+                .header(HttpHeaders.CONTENT_TYPE, contentType)
+                .header(HttpHeaders.IF_MATCH, "*")
+                .bodyValue(body)
+                .exchangeToMono(reply -> {
+                    HttpHeaders received = reply.headers().asHttpHeaders();
+                    var response = ResponseEntity.status(reply.statusCode());
+                    if (received.getContentType() != null) response.contentType(received.getContentType());
+                    String location = received.getFirst(HttpHeaders.LOCATION);
+                    if (location != null) response.header(HttpHeaders.LOCATION, "whip/" + location.substring(location.lastIndexOf('/') + 1));
+                    return reply.bodyToMono(String.class).map(response::body).switchIfEmpty(Mono.fromSupplier(response::build));
+                })
+                .onErrorResume(WebClientRequestException.class, e -> Mono.just(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()));
     }
 
     private UriComponentsBuilder mediaMtx(String roomId, String filename) {

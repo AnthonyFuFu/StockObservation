@@ -172,6 +172,7 @@ psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
 | `APP_ADMIN_USERNAME`、`APP_ADMIN_PASSWORD` | 第一次啟動時建立的後台管理員（環境變數，密碼至少 12 碼）；已有管理員時不使用 |
 | `AdminAccountInitializer` 的 `admin` | 展示用的超級帳號，啟動時自動建立，密碼寫在程式裡；正式開放使用前要刪掉程式與資料庫裡的帳號 |
 | `app.mediamtx.hls-url` | MediaMTX 的 HLS 位址，預設 `http://localhost:8888` |
+| `app.mediamtx.webrtc-url` | MediaMTX 的 WebRTC（WHIP）位址，預設 `http://localhost:8889` |
 
 ### 3. 啟動
 
@@ -199,6 +200,8 @@ psql -U postgres -d stockdb -v ON_ERROR_STOP=1 -f stockdb.sql
    INF [HLS] listener opened on :8888      # HLS 播放出口
    INF [WebRTC] listener opened on :8889   # WebRTC 推流 / 低延遲播放
    ```
+
+   直接用預設設定啟動即可。網頁的推流與觀看都由後端轉送給 MediaMTX，不必另外設定網址。
 
 2. **推流**（擇一）
 

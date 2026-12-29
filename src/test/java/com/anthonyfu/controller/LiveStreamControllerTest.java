@@ -50,7 +50,7 @@ class LiveStreamControllerTest {
         });
         liveRoomService.createRoom("room001", "直播", "林老師", 2L, 10L).block();
         lenient().when(accessService.canWatchLive(any(), any())).thenReturn(Mono.just(true));
-        var controller = new LiveStreamController(new LiveStreamService(web.client, "http://media:8888"), liveRoomService, accessService);
+        var controller = new LiveStreamController(new LiveStreamService(web.client, "http://media:8888", "http://media:8889"), liveRoomService, accessService);
         client = ControllerTestClient.of(controller, TestUsers.MEMBER);
     }
 
@@ -85,6 +85,13 @@ class LiveStreamControllerTest {
     void getSegment_hasContentType(String filename, String contentType) {
         client.get().uri("/live/room001/" + filename + "?session=abc-1").exchange().expectStatus().isOk().expectHeader().contentType(contentType);
         assertThat(web.requests.getFirst().url()).hasParameter("session", "abc-1");
+    }
+
+    @Test
+    @DisplayName("只轉送播放器需要的參數")
+    void getSegment_forwardsPlayerParamsOnly() {
+        client.get().uri("/live/room001/video.m3u8?session=abc&_HLS_msn=8&_HLS_part=7&other=x").exchange().expectStatus().isOk();
+        assertThat(web.requests.getFirst().url()).hasToString("http://media:8888/room001/video.m3u8?_HLS_msn=8&_HLS_part=7&session=abc");
     }
 
     @ParameterizedTest

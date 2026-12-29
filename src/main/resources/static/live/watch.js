@@ -21,9 +21,10 @@ async function open() {
 async function play() {
     const video = $('#video'), status = $('#status'), source = `${API}/live/${path}/index.m3u8`;
     const waiting = '等待畫面，會自動重試';
-    if (!window.Hls) await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = `${API}/vendor/hls.light.min.js`; s.onload = resolve; s.onerror = reject; document.head.append(s); });
+    // 要用完整版：精簡版（light）不支援影像與聲音分開的直播，開麥克風就沒有畫面
+    if (!window.Hls) await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = `${API}/vendor/hls.min.js`; s.onload = resolve; s.onerror = reject; document.head.append(s); });
     if (!Hls.isSupported()) { video.src = source; status.textContent = ''; return; } // Safari 直接播放
-    const hls = new Hls({ lowLatencyMode: false });
+    const hls = new Hls();
     hls.on(Hls.Events.MANIFEST_PARSED, () => { status.textContent = '目前為靜音，可以在播放器開啟聲音'; video.play().catch(() => {}); });
     hls.on(Hls.Events.ERROR, (event, data) => { if (data.fatal) { status.textContent = waiting; hls.destroy(); setTimeout(play, 5000); } });
     hls.loadSource(source);

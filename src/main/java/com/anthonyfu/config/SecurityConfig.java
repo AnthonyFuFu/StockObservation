@@ -52,10 +52,10 @@ import reactor.core.publisher.Mono;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    /** 前台與後台都不使用行內 script；字型來自 Google Fonts，瀏覽器直播會連到 MediaMTX 的 8889 埠 */
+    /** 前台與後台都不使用行內 script；字型來自 Google Fonts */
     private static final String CSP = "default-src 'self'; script-src 'self'; worker-src 'self' blob:; "
             + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-            + "img-src 'self' data:; media-src 'self' blob:; connect-src 'self' http://*:8889; "
+            + "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
             + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     @Bean
@@ -73,7 +73,7 @@ public class SecurityConfig {
                         // 後台
                         .pathMatchers("/admin/login", "/admin/assets/**").permitAll()
                         // 專家可以登入後台，但只能開直播與修改自己的密碼
-                        .pathMatchers("/admin", "/admin/broadcast", "/admin/password", "/admin/logout").hasAnyRole("MENTOR", "ADMIN")
+                        .pathMatchers("/admin", "/admin/broadcast/**", "/admin/password", "/admin/logout").hasAnyRole("MENTOR", "ADMIN")
                         .pathMatchers("/admin/**", "/video/admin/**", "/video/remote").hasRole("ADMIN")
                         // 直播：開台限專家；畫面與聊天室要登入，是否已訂閱由 AccessService 檢查
                         .pathMatchers(POST, "/rooms").hasAnyRole("MENTOR", "ADMIN")

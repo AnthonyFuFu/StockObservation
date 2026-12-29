@@ -1,4 +1,4 @@
-// 開直播：瀏覽器以 WebRTC（WHIP）推流到 MediaMTX，並在同一頁看聊天室
+// 開直播：瀏覽器以 WebRTC（WHIP）推流，並在同一頁看聊天室
 const $ = selector => document.querySelector(selector);
 const root = $('.studio').dataset.api.replace(/\/$/, '');
 const status = $('#status'), start = $('#start'), stop = $('#stop'), preview = $('#preview'), form = $('#broadcast'), messages = $('.messages');
@@ -24,7 +24,8 @@ async function capture(source, mic) {
 const publish = id => new Promise((resolve, reject) => {
     let connected = false;
     publisher = new window.MediaMTXWebRTCPublisher({
-        url: `http://${location.hostname}:8889/${id}/whip`, stream,
+        // 由後端轉送給 MediaMTX，沿用網站的 https 與登入身分
+        url: `${location.origin}${root}/admin/broadcast/${id}/whip`, stream, headers: () => ({ 'X-XSRF-TOKEN': csrf() }),
         // MediaMTX 的 HLS 只支援 H264、H265、AV1，VP8 沒有畫面
         videoCodec: 'h264', videoBitrate: 2500, audioCodec: 'opus', audioBitrate: 64, audioVoice: false,
         onConnected: () => { connected = true; resolve(); },

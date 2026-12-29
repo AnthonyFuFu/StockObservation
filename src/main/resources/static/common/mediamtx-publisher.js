@@ -4,6 +4,7 @@
  * Vendored from MediaMTX (https://github.com/bluenviron/mediamtx), MIT License.
  * internal/servers/webrtc/publisher.js — WHIP client used to publish a browser
  * MediaStream (screen/camera capture) to a MediaMTX WebRTC path.
+ * Local change: conf.headers() adds extra headers (CSRF token) to every request.
  */
 
 /**
@@ -22,6 +23,7 @@
  * @property {string} user - username.
  * @property {string} pass - password.
  * @property {string} token - token.
+ * @property {() => Object<string, string>} headers - extra request headers.
  * @property {MediaStream} stream - stream that contains outgoing tracks.
  * @property {string} videoCodec - outgoing video codec.
  * @property {number} videoBitrate - outgoing video bitrate.
@@ -68,7 +70,7 @@ class MediaMTXWebRTCPublisher {
     }
 
     if (this.#sessionUrl !== null) {
-      fetch(this.#sessionUrl, { method: "DELETE" });
+      fetch(this.#sessionUrl, { method: "DELETE", headers: this.#authHeader() });
       this.#sessionUrl = null;
     }
   }
@@ -292,7 +294,7 @@ class MediaMTXWebRTCPublisher {
       this.#offerData = null;
 
       if (this.#sessionUrl !== null) {
-        fetch(this.#sessionUrl, { method: "DELETE" });
+        fetch(this.#sessionUrl, { method: "DELETE", headers: this.#authHeader() });
         this.#sessionUrl = null;
       }
 
@@ -308,6 +310,10 @@ class MediaMTXWebRTCPublisher {
   }
 
   #authHeader() {
+    return { ...this.#credentials(), ...this.#conf.headers?.() };
+  }
+
+  #credentials() {
     if (this.#conf.user !== undefined && this.#conf.user !== "") {
       const credentials = btoa(`${this.#conf.user}:${this.#conf.pass}`);
       return { Authorization: `Basic ${credentials}` };
@@ -432,6 +438,7 @@ class MediaMTXWebRTCPublisher {
     fetch(this.#sessionUrl, {
       method: "PATCH",
       headers: {
+        ...this.#authHeader(),
         "Content-Type": "application/trickle-ice-sdpfrag",
         "If-Match": "*",
       },

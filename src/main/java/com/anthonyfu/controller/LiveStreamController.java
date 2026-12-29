@@ -1,5 +1,9 @@
 package com.anthonyfu.controller;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
 import com.anthonyfu.security.LoginUser;
 import com.anthonyfu.service.AccessService;
 import com.anthonyfu.service.LiveRoomService;
@@ -19,6 +23,9 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/live")
 public class LiveStreamController {
 
+	/** 播放器會帶的參數：觀眾連線代號，以及低延遲播放時指定要等哪一段 */
+	private static final Set<String> PLAYER_PARAMS = Set.of("session", "_HLS_msn", "_HLS_part", "_HLS_skip");
+
 	private final LiveStreamService liveStreamService;
 	private final LiveRoomService liveRoomService;
 	private final AccessService accessService;
@@ -31,11 +38,13 @@ public class LiveStreamController {
 
 	/** 取得 HLS 片段（.ts / .m3u8 / .mp4） */
 	@GetMapping("/{roomId}/{filename}")
-	public Mono<Void> getSegment(@PathVariable String roomId, @PathVariable String filename, @RequestParam(required = false) String session,
+	public Mono<Void> getSegment(@PathVariable String roomId, @PathVariable String filename, @RequestParam Map<String, String> query,
 			@AuthenticationPrincipal LoginUser user, ServerHttpResponse response) {
 		if (!filename.matches("[A-Za-z0-9._-]+")) throw new IllegalArgumentException("檔名格式不正確");
-		if (session != null && !session.matches("[A-Za-z0-9-]+")) throw new IllegalArgumentException("連線代號格式不正確");
-		return requireAccess(roomId, user).then(Mono.defer(() -> liveStreamService.proxySegment(roomId, filename, session, response)));
+		Map<String, String> params = new TreeMap<>(query);
+		params.keySet().retainAll(PLAYER_PARAMS);
+		if (!params.values().stream().allMatch(value -> value.matches("[A-Za-z0-9-]+"))) throw new IllegalArgumentException("播放參數格式不正確");
+		return requireAccess(roomId, user).then(Mono.defer(() -> liveStreamService.proxySegment(roomId, filename, params, response)));
 	}
 
 	/** 只有訂閱者、開台者與管理員可以取得畫面；房間不存在時回 404 */
